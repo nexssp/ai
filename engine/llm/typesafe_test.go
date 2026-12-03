@@ -79,3 +79,11 @@ func TestFetchTypeSafeModelsUsesDocumentedCatalog(t *testing.T) {
 		t.Fatalf("models = %v", models)
 	}
 }
+
+func TestConfiguredMaxRetries(t *testing.T) {
+	for _, tc := range []struct{ input, want int }{{-1, 0}, {-5, 0}, {0, 2}, {1, 1}, {4, 4}} {
+		if got := configuredMaxRetries(tc.input); got != tc.want {
+			t.Errorf("configuredMaxRetries(%d) = %d, want %d", tc.input, got, tc.want)
+		}
+	}
+}

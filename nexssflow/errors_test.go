@@ -59,6 +59,25 @@ func TestOptionsTimeoutValidation(t *testing.T) {
 	}
 }
 
+func TestOptionsMaxRetries(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  int
+		valid bool
+	}{{"", 0, true}, {"0", 0, true}, {"3", 3, true}, {"-1", -1, true}, {"many", 0, false}} {
+		got, err := options(map[string]string{"max_retries": tc.value})
+		if tc.valid && err != nil {
+			t.Fatalf("options(%q): %v", tc.value, err)
+		}
+		if !tc.valid && (err == nil || !strings.Contains(err.Error(), "invalid max_retries")) {
+			t.Fatalf("options(%q) error = %v, want invalid max_retries", tc.value, err)
+		}
+		if tc.valid && got.MaxRetries != tc.want {
+			t.Errorf("max_retries %q parsed as %d, want %d", tc.value, got.MaxRetries, tc.want)
+		}
+	}
+}
+
 func TestOptionsRejectUnknownRequireOption(t *testing.T) {
 	_, err := options(map[string]string{"default_model": "model-name"})
 	ae := requireKind(t, err, xerr.KindValidation)

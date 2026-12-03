@@ -135,3 +135,15 @@ func TestBuildProviderAcceptsAvailableDrivers(t *testing.T) {
 		})
 	}
 }
+
+func TestProviderConfigPassesThroughRetryCount(t *testing.T) {
+	for _, retries := range []int{0, 1, -1, 5} {
+		cfg, err := providerConfig(GlobalOptions{Timeout: time.Second, MaxRetries: retries}, "openai-compatible", "model", "", "")
+		if err != nil {
+			t.Fatalf("providerConfig(max_retries=%d): %v", retries, err)
+		}
+		if cfg.MaxRetries != retries {
+			t.Errorf("MaxRetries = %d, want %d", cfg.MaxRetries, retries)
+		}
+	}
+}

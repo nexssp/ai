@@ -217,6 +217,17 @@ func ProviderAction(name string, p Provider) *action.Builder[Request, Response] 
 	}).Tag("ai", "llm", p.Name())
 }
 
+// configuredMaxRetries preserves the default while allowing hosts to opt out.
+func configuredMaxRetries(value int) int {
+	if value < 0 {
+		return 0
+	}
+	if value == 0 {
+		return 2
+	}
+	return value
+}
+
 type ModelManager interface {
 	Preload(ctx context.Context, model string) error
 	Unload(ctx context.Context, model string) error
@@ -237,5 +248,8 @@ type Config struct {
 	APIKey       string        `json:"api_key,omitempty" yaml:"api_key,omitempty"`
 	DefaultModel string        `json:"default_model,omitempty" yaml:"default_model,omitempty"`
 	Timeout      time.Duration `json:"timeout,omitempty" yaml:"timeout,omitempty"`
-	MaxRetries   int           `json:"max_retries,omitempty" yaml:"max_retries,omitempty"`
+	// MaxRetries controls retries for provider completion requests. Zero uses
+	// the default of 2 retries; a negative value disables retries. Retries apply
+	// only to transient errors, and do not change routes or models.
+	MaxRetries int `json:"max_retries,omitempty" yaml:"max_retries,omitempty"`
 }

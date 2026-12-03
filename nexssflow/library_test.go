@@ -434,7 +434,7 @@ func TestBundleDeclaresAndValidatesRequireOptions(t *testing.T) {
 	bundle := Bundle(nil)
 	want := []string{
 		"provider", "model", "api_key_env", "timeout", "base_url",
-		"decision_provider", "decision_model", "decision_api_key_env", "decision_base_url",
+		"decision_provider", "decision_model", "decision_api_key_env", "decision_base_url", "max_retries",
 	}
 	if !slices.Equal(bundle.AcceptedOptions, want) {
 		t.Fatalf("accepted @require options = %v, want %v", bundle.AcceptedOptions, want)

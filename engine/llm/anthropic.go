@@ -91,10 +91,7 @@ func NewAnthropic(cfg Config) *AnthropicProvider {
 		timeout = 60 * time.Second
 	}
 
-	maxRetries := cfg.MaxRetries
-	if maxRetries <= 0 {
-		maxRetries = 2
-	}
+	maxRetries := configuredMaxRetries(cfg.MaxRetries)
 
 	p := &AnthropicProvider{
 		cfg:    cfg,

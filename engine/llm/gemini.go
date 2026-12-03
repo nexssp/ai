@@ -125,10 +125,7 @@ func NewGemini(cfg Config) *GeminiProvider {
 		timeout = 60 * time.Second
 	}
 
-	maxRetries := cfg.MaxRetries
-	if maxRetries <= 0 {
-		maxRetries = 2
-	}
+	maxRetries := configuredMaxRetries(cfg.MaxRetries)
 
 	p := &GeminiProvider{
 		cfg:    cfg,

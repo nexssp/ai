@@ -97,5 +97,6 @@ func providerConfig(global GlobalOptions, providerName, model, baseURL, apiKeyEn
 		APIKey:       apiKey,
 		DefaultModel: model,
 		Timeout:      global.Timeout,
+		MaxRetries:   global.MaxRetries,
 	}, nil
 }

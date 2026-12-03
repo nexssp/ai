@@ -4,6 +4,7 @@ package nexssflow
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/nexssp/flow/compiler"
@@ -28,6 +29,7 @@ const (
 var acceptedOptions = []string{
 	"provider", "model", "api_key_env", "timeout", "base_url",
 	"decision_provider", "decision_model", "decision_api_key_env", "decision_base_url",
+	"max_retries",
 }
 
 func init() {
@@ -38,6 +40,7 @@ func init() {
 type GlobalOptions struct {
 	APIKeyEnv         string
 	Timeout           time.Duration
+	MaxRetries        int
 	DefaultModel      string
 	Provider          string
 	BaseURL           string
@@ -130,6 +133,13 @@ func options(raw map[string]string) (GlobalOptions, error) {
 		DecisionModel:     raw["decision_model"],
 		DecisionProvider:  raw["decision_provider"],
 		DecisionBaseURL:   raw["decision_base_url"],
+	}
+	if raw["max_retries"] != "" {
+		retries, err := strconv.Atoi(raw["max_retries"])
+		if err != nil {
+			return global, xerr.Validation(fmt.Sprintf("ai: invalid max_retries %q; expected an integer", raw["max_retries"]), err)
+		}
+		global.MaxRetries = retries
 	}
 	if raw["timeout"] != "" {
 		d, err := time.ParseDuration(raw["timeout"])

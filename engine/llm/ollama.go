@@ -105,10 +105,7 @@ func NewOllama(cfg Config) *OllamaProvider {
 		timeout = 120 * time.Second
 	}
 
-	maxRetries := cfg.MaxRetries
-	if maxRetries <= 0 {
-		maxRetries = 2
-	}
+	maxRetries := configuredMaxRetries(cfg.MaxRetries)
 
 	p := &OllamaProvider{
 		cfg:    cfg,
