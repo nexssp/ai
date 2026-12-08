@@ -68,8 +68,45 @@ func handleNamedLLMDirective(_ context.Context, req compiler.DirectiveReq) (comp
 			return compiler.DirectiveRes{}, compiler.SourceError(pos, "@llm: invalid declaration metadata type %T", raw)
 		}
 	}
+	if err := publishNamedLLMSymbols(req, declaration, declarations, pos); err != nil {
+		return compiler.DirectiveRes{}, err
+	}
 	req.Out[namedLLMMetadataKey] = append(declarations, declaration)
 	return compiler.DirectiveRes{Next: next}, nil
+}
+
+func publishNamedLLMSymbols(req compiler.DirectiveReq, declaration namedLLMDeclaration, previous []namedLLMDeclaration, pos compiler.Position) error {
+	var namespaces map[string]compiler.SymbolNamespace
+	if raw, exists := req.Out["symbols"]; exists {
+		var ok bool
+		namespaces, ok = raw.(map[string]compiler.SymbolNamespace)
+		if !ok {
+			return compiler.SourceError(pos, "@llm: invalid symbol namespace metadata type %T", raw)
+		}
+	}
+	if namespaces == nil {
+		namespaces = make(map[string]compiler.SymbolNamespace, 1)
+	}
+	namespace, exists := namespaces["llm"]
+	if exists && len(previous) == 0 {
+		return compiler.SourceError(pos, "@llm: symbol namespace %q is already declared", "llm")
+	}
+	if !exists {
+		namespace = compiler.SymbolNamespace{Name: "llm", Symbols: make(map[string]any)}
+	}
+	if namespace.Symbols == nil {
+		namespace.Symbols = make(map[string]any)
+	}
+	if _, duplicate := namespace.Symbols[declaration.Name]; duplicate {
+		return compiler.SourceError(pos, "@llm: public symbol %q is already declared", declaration.Name)
+	}
+	namespace.Symbols[declaration.Name] = map[string]any{
+		"provider": compiler.TypedSymbolValue{Type: flowStringTypeName, Value: declaration.Provider},
+		"model":    compiler.TypedSymbolValue{Type: flowStringTypeName, Value: declaration.Model},
+	}
+	namespaces["llm"] = namespace
+	req.Out["symbols"] = namespaces
+	return nil
 }
 
 func readNamedLLMOptions(lines []string, start int) (options map[string]string, next int, err error) {

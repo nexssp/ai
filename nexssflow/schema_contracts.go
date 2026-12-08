@@ -114,7 +114,7 @@ func flowFieldBaseSchema(field *schemaext.Field, closed bool) llm.JSONSchema {
 	default:
 		switch field.Kind {
 		case schemaext.KindString, schemaext.KindSecret:
-			value.Type = "string"
+			value.Type = flowStringTypeName
 			if field.Kind == schemaext.KindSecret {
 				value.Format = "password"
 			}
@@ -139,7 +139,7 @@ func applyFlowFieldEnum(value *llm.JSONSchema, field *schemaext.Field) {
 		enumSchema = value.Items
 	}
 	if len(field.EnumValues) > 0 {
-		enumSchema.Type = "string"
+		enumSchema.Type = flowStringTypeName
 		enumSchema.Enum = append([]string(nil), field.EnumValues...)
 	} else if enum := field.Tags["enum"]; enum != "" {
 		for item := range strings.SplitSeq(enum, ",") {
@@ -148,7 +148,7 @@ func applyFlowFieldEnum(value *llm.JSONSchema, field *schemaext.Field) {
 			}
 		}
 		if len(enumSchema.Enum) > 0 && enumSchema.Type == "" {
-			enumSchema.Type = "string"
+			enumSchema.Type = flowStringTypeName
 		}
 	}
 }

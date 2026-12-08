@@ -18,7 +18,10 @@ import (
 	"github.com/nexssp/ai/skills"
 )
 
-const ID = "ai"
+const (
+	ID                 = "ai"
+	flowStringTypeName = "string"
+)
 
 const (
 	criticModule   = "nflows/lib/critic.nflow"

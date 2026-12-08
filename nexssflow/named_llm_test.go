@@ -147,6 +147,9 @@ func TestNamedLLMHandlesUseIndependentKeysThroughNFlow(t *testing.T) {
 			if len(observed.request.Messages) != 2 || observed.request.Messages[1].Role != "user" {
 				t.Fatalf("request %d messages = %+v, want system and user prompts", i+1, observed.request.Messages)
 			}
+			if i == 0 && !strings.Contains(observed.request.Messages[0].Content, "groq analyst using llama-3.3-70b-versatile") {
+				t.Errorf("first system prompt = %q, want the public provider and model references", observed.request.Messages[0].Content)
+			}
 			for _, part := range wantPromptParts[i] {
 				if !strings.Contains(observed.request.Messages[1].Content, part) {
 					t.Errorf("request %d user prompt = %q, want it to include %q", i+1, observed.request.Messages[1].Content, part)
@@ -160,6 +163,40 @@ func TestNamedLLMHandlesUseIndependentKeysThroughNFlow(t *testing.T) {
 	defer mu.Unlock()
 	if requestCount != len(responses) {
 		t.Errorf("provider request count = %d, want %d", requestCount, len(responses))
+	}
+}
+
+func TestNamedLLMPublishesOnlyPublicTypedSymbols(t *testing.T) {
+	source := `@llm strong {
+  provider: "deepseek"
+  model: "deepseek-flash"
+  api_key_env: "DEEPSEEK_PRIVATE_KEY"
+  base_url: "https://private.example/v1"
+  timeout: "30s"
+}`
+	_, metadata, err := compiler.Preprocess(context.Background(), compiler.NewDirectiveTable(namedLLMDirective), source, "public_llm.nflow")
+	if err != nil {
+		t.Fatalf("preprocess @llm declaration: %v", err)
+	}
+	namespace, exists := compiler.SymbolsFromMeta(metadata)["llm"]
+	if !exists {
+		t.Fatal("@llm did not publish the llm symbol namespace")
+	}
+	publicConfig, ok := namespace.Symbols["strong"].(map[string]any)
+	if !ok {
+		t.Fatalf("public config = %T, want map[string]any", namespace.Symbols["strong"])
+	}
+	if len(publicConfig) != 2 {
+		t.Fatalf("public config fields = %v, want only provider and model", publicConfig)
+	}
+	for field, want := range map[string]string{"provider": "deepseek", "model": "deepseek-flash"} {
+		got, ok := publicConfig[field].(compiler.TypedSymbolValue)
+		if !ok {
+			t.Fatalf("public field %q = %T, want TypedSymbolValue", field, publicConfig[field])
+		}
+		if got.Type != flowStringTypeName || got.Value != want {
+			t.Errorf("public field %q = %#v, want typed string %q", field, got, want)
+		}
 	}
 }
 

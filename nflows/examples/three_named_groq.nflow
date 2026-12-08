@@ -30,7 +30,7 @@
   :request-schema=!NamedPromptInput
     {
         user: .task,
-        system: "You are the analyst. Give a concise first answer and state the main trade-off.",
+        system: "You are the " + llm.analyst.provider + " analyst using " + llm.analyst.model + ". Give a concise first answer and state the main trade-off.",
         max_tokens: 180,
         temperature: 0.2
     }
