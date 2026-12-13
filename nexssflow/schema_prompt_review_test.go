@@ -1,9 +1,11 @@
 package nexssflow
 
 import (
+	"os"
 	"strings"
 	"testing"
 
+	"github.com/nexssp/flow/compiler"
 	"github.com/nexssp/flow/native"
 	"github.com/nexssp/flow/runner"
 
@@ -196,4 +198,134 @@ pipeline.generate`
 	if len(provider.request.Messages) != 1 || provider.request.Messages[0].Role != llm.RoleUser || provider.request.Messages[0].Content != "Use the spread-provided request arguments." {
 		t.Fatalf("provider messages = %#v, want only the spread-provided user prompt", provider.request.Messages)
 	}
+}
+
+func TestPromptSchemaDeclarationReferenceFixtures(t *testing.T) {
+	provider := &schemaCapableFakeProvider{fakeProvider: &fakeProvider{response: llm.Response{Content: `{"value":"ok"}`}}}
+	bundle, err := NewBundleWithProviderBuilder(GlobalOptions{}, func(GlobalOptions, LLMDecl) (llm.Provider, error) {
+		return provider, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := runner.BuildConfig(append(native.Bundles(), bundle))
+	if err != nil {
+		t.Fatalf("BuildConfig: %v", err)
+	}
+
+	references := readSchemaPromptFixture(t, "schema_prompt_references.nflow")
+	if _, err := runner.Execute(t.Context(), config, references, "testdata/schema_prompt_references.nflow", map[string]any{}); err != nil {
+		t.Fatalf("execute fixture with local and included schema references: %v", err)
+	}
+
+	for _, test := range []struct {
+		fixture string
+		line    int
+		want    string
+	}{
+		{fixture: "schema_prompt_unknown.nflow", line: 5, want: `unknown schema "MissingOutput"`},
+		{fixture: "schema_prompt_wrong_kind.nflow", line: 3, want: `unknown schema "OutputKind"`},
+	} {
+		t.Run(test.fixture, func(t *testing.T) {
+			source := readSchemaPromptFixture(t, test.fixture)
+			name := "testdata/" + test.fixture
+			_, err := runner.Compile(t.Context(), config, source, name)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("compile error = %v, want %q", err, test.want)
+			}
+			position, ok := compiler.PositionOf(err)
+			if !ok || position.File != name || position.Line != test.line || position.Col < 1 {
+				t.Fatalf("error position = (%+v, %t), want %s:%d with a column; error: %v", position, ok, name, test.line, err)
+			}
+		})
+	}
+
+	bundle.Alias = "custom_ai"
+	aliasedConfig, err := runner.BuildConfig(append(native.Bundles(), bundle))
+	if err != nil {
+		t.Fatalf("BuildConfig with AI alias: %v", err)
+	}
+	aliased := readSchemaPromptFixture(t, "schema_prompt_alias.nflow")
+	if _, err := runner.Execute(t.Context(), aliasedConfig, aliased, "testdata/schema_prompt_alias.nflow", map[string]any{"prompt": "Return an object."}); err != nil {
+		t.Fatalf("execute fixture through mounted AI alias: %v", err)
+	}
+
+	dynamic := readSchemaPromptFixture(t, "schema_prompt_dynamic.nflow")
+	if _, err := runner.Execute(t.Context(), config, dynamic, "testdata/schema_prompt_dynamic.nflow", map[string]any{
+		"schema_name": "Output",
+		"prompt":      "Return an object.",
+	}); err != nil {
+		t.Fatalf("execute fixture with a dynamic declaration expression: %v", err)
+	}
+
+	for _, test := range []struct {
+		fixture string
+		input   map[string]any
+	}{
+		{fixture: "schema_prompt_binding.nflow", input: map[string]any{}},
+		{fixture: "schema_prompt_typed_input.nflow", input: map[string]any{
+			"schema_name": "Output",
+			"prompt":      "Return an object.",
+		}},
+		{fixture: "schema_prompt_symbol.nflow", input: map[string]any{}},
+	} {
+		t.Run(test.fixture, func(t *testing.T) {
+			source := readSchemaPromptFixture(t, test.fixture)
+			if _, err := runner.Execute(t.Context(), config, source, "testdata/"+test.fixture, test.input); err != nil {
+				t.Fatalf("execute fixture with dynamic declaration value: %v", err)
+			}
+		})
+	}
+
+	spread := readSchemaPromptFixture(t, "schema_prompt_spread.nflow")
+	if _, err := runner.Execute(t.Context(), config, spread, "testdata/schema_prompt_spread.nflow", map[string]any{
+		"prompt_args": map[string]any{"schema": "Output", "user": "Return an object."},
+	}); err != nil {
+		t.Fatalf("execute fixture with argument spread: %v", err)
+	}
+}
+
+func TestUnknownDynamicSchemaFromInputOrSpreadFailsBeforeProviderConstruction(t *testing.T) {
+	providerBuilds := 0
+	provider := &schemaCapableFakeProvider{fakeProvider: &fakeProvider{response: llm.Response{Content: `{"value":"ok"}`}}}
+	bundle, err := NewBundleWithProviderBuilder(GlobalOptions{}, func(GlobalOptions, LLMDecl) (llm.Provider, error) {
+		providerBuilds++
+		return provider, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := runner.BuildConfig(append(native.Bundles(), bundle))
+	if err != nil {
+		t.Fatalf("BuildConfig: %v", err)
+	}
+
+	dynamic := readSchemaPromptFixture(t, "schema_prompt_dynamic.nflow")
+	_, err = runner.Execute(t.Context(), config, dynamic, "testdata/schema_prompt_dynamic.nflow", map[string]any{
+		"schema_name": "MissingOutput",
+		"prompt":      "Do not dispatch.",
+	})
+	if err == nil || !strings.Contains(err.Error(), `unknown schema "MissingOutput"`) {
+		t.Fatalf("execute error = %v, want runtime unknown-schema error", err)
+	}
+
+	spread := readSchemaPromptFixture(t, "schema_prompt_spread.nflow")
+	_, err = runner.Execute(t.Context(), config, spread, "testdata/schema_prompt_spread.nflow", map[string]any{
+		"prompt_args": map[string]any{"schema": "MissingOutput", "user": "Do not dispatch."},
+	})
+	if err == nil || !strings.Contains(err.Error(), `unknown schema "MissingOutput"`) {
+		t.Fatalf("execute spread error = %v, want runtime unknown-schema error", err)
+	}
+	if providerBuilds != 0 || provider.calls != 0 {
+		t.Fatalf("unknown runtime schemas reached provider: builds=%d calls=%d, want 0/0", providerBuilds, provider.calls)
+	}
+}
+
+func readSchemaPromptFixture(t *testing.T, name string) string {
+	t.Helper()
+	data, err := os.ReadFile("testdata/" + name)
+	if err != nil {
+		t.Fatalf("read schema prompt fixture %q: %v", name, err)
+	}
+	return string(data)
 }

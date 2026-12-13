@@ -1,0 +1,7 @@
+@schema Output {
+  value! string
+}
+@pipeline generate
+  ai.prompt.schema(... .prompt_args)
+@end
+pipeline.generate

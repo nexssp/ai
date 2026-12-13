@@ -8,56 +8,20 @@ import (
 	"strings"
 
 	"github.com/nexssp/flow/compiler"
-	schemaext "github.com/nexssp/flow/extensions/schema"
 	"github.com/nexssp/kernel/xerr"
 )
 
-const inheritedPromptSchemasMetaKey = "ai.prompt.schema.inherited_names"
-
 func schemaPromptCompileContributions(_ map[string]any) compiler.PreprocessContributions {
 	return compiler.PreprocessContributions{CompileOpts: []compiler.CompileOption{
-		compiler.WithASTValidators(validateSchemaPromptReferences),
+		compiler.WithASTValidators(validateSchemaPromptFields),
 	}}
 }
 
-func inheritPromptSchemas(parentMeta, childMeta map[string]any) error {
-	if childMeta == nil {
-		return nil
-	}
-	visible := make([]string, 0)
-	for _, schema := range schemaext.VisibleSchemasFromMeta(parentMeta) {
-		visible = append(visible, schema.Name)
-	}
-	if inherited, ok := parentMeta[inheritedPromptSchemasMetaKey].([]string); ok {
-		visible = append(visible, inherited...)
-	}
-	if len(visible) == 0 {
-		return nil
-	}
-	current, _ := childMeta[inheritedPromptSchemasMetaKey].([]string)
-	for _, name := range visible {
-		if !slices.Contains(current, name) {
-			current = append(current, name)
-		}
-	}
-	childMeta[inheritedPromptSchemasMetaKey] = current
-	return nil
+func validateSchemaPromptFields(ast compiler.Expr, _ map[string]any) error {
+	return walkSchemaPromptFields(ast)
 }
 
-func validateSchemaPromptReferences(ast compiler.Expr, meta map[string]any) error {
-	schemas := make(map[string]struct{})
-	for _, schema := range schemaext.VisibleSchemasFromMeta(meta) {
-		schemas[schema.Name] = struct{}{}
-	}
-	if inherited, ok := meta[inheritedPromptSchemasMetaKey].([]string); ok {
-		for _, name := range inherited {
-			schemas[name] = struct{}{}
-		}
-	}
-	return walkSchemaPromptReferences(ast, schemas)
-}
-
-func walkSchemaPromptReferences(ast compiler.Expr, schemas map[string]struct{}) error {
+func walkSchemaPromptFields(ast compiler.Expr) error {
 	if ast == nil {
 		return nil
 	}
@@ -65,17 +29,9 @@ func walkSchemaPromptReferences(ast compiler.Expr, schemas map[string]struct{}) 
 		if err := validateSchemaPromptArguments(atom); err != nil {
 			return err
 		}
-		if value, exists := atom.Args["schema"]; exists && value != nil && value.Kind == compiler.ValueString {
-			if value.Str == "" {
-				return xerr.Validation("ai.prompt.schema: schema name is required")
-			}
-			if _, exists := schemas[value.Str]; !exists {
-				return xerr.Validation(fmt.Sprintf("ai.prompt.schema: unknown schema %q", value.Str))
-			}
-		}
 	}
 	for _, child := range ast.Children() {
-		if err := walkSchemaPromptReferences(child, schemas); err != nil {
+		if err := walkSchemaPromptFields(child); err != nil {
 			return err
 		}
 	}

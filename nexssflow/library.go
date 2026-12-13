@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nexssp/flow/compiler"
+	schemaext "github.com/nexssp/flow/extensions/schema"
 	"github.com/nexssp/kernel/action"
 	"github.com/nexssp/kernel/xerr"
 
@@ -187,9 +188,15 @@ func bundleWithBuilderAndServices(global GlobalOptions, builder providerBuilder,
 		AcceptedOptions: append([]string(nil), acceptedOptions...),
 		Directives:      []compiler.Directive{namedLLMDirective},
 		OnPreprocess:    schemaPromptCompileContributions,
-		InheritScope:    inheritPromptSchemas,
-		Modifiers:       pipelineToolModifiers(),
-		Materialize:     aiMaterializer(global, builder),
+		ArgSchemas: map[string][]compiler.ArgFieldSpec{
+			schemaPromptActionName: {{
+				Name:            "schema",
+				Kind:            compiler.ArgString,
+				DeclarationKind: schemaext.DeclarationKind,
+			}},
+		},
+		Modifiers:   pipelineToolModifiers(),
+		Materialize: aiMaterializer(global, builder),
 		Libraries: []action.Library{{
 			Name:    "ai",
 			Actions: actions,

@@ -1,0 +1,3 @@
+@schema IncludedOutput {
+  value! string
+}

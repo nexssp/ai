@@ -1,0 +1,5 @@
+# @expect-compile-error unknown schema "MissingOutput"
+@schema LocalOutput {
+  value! string
+}
+ai.prompt.schema(schema: MissingOutput, user: "Do not dispatch.")

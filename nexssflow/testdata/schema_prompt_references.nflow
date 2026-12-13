@@ -1,0 +1,11 @@
+@schema LocalOutput {
+  value! string
+}
+@include "./schema_prompt_included.nflow" AS library
+@pipeline local
+  ai.prompt.schema(schema: LocalOutput, user: "Return an object.")
+@end
+@pipeline imported
+  ai.prompt.schema(schema: library.IncludedOutput, user: "Return an object.")
+@end
+pipeline.local

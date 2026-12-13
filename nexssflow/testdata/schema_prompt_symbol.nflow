@@ -1,0 +1,10 @@
+@schema Output {
+  value! string
+}
+@symbols cfg {
+  out: "Output"
+}
+@pipeline generate
+  ai.prompt.schema(schema: cfg.out, user: "Return an object.")
+@end
+pipeline.generate

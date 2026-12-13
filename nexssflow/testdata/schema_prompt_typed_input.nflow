@@ -1,0 +1,11 @@
+@schema Output {
+  value! string
+}
+@schema PromptRequest {
+  schema_name! string
+  prompt! string
+}
+@pipeline generate(request: !PromptRequest)
+  ai.prompt.schema(schema: request.schema_name, user: request.prompt)
+@end
+pipeline.generate
