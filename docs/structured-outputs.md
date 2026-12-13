@@ -73,9 +73,28 @@ and dynamic maps remain valid under the same runtime checks. The materialized
 schema and tool-spec actions follow the `@require` namespace alias (for example,
 `llm_ai.prompt.schema` when imported `as llm_ai`).
 Existing `ai.prompt` calls that pass `output_schema` directly remain supported.
-`@llm` declarations configure named provider/model routes for `llm.NAME`; they
-do not declare or select schemas. Use a named route when that provider
-configuration is reused, and use `ai.prompt.schema` with the host's
-default/configured provider when only direct schema binding is needed.
+`ai.prompt.schema` uses the bundle's default provider/model configuration. To
+select a named route and bind a visible schema in one call, invoke that route's
+`llm.NAME` action and pass `schema`:
+
+```nflow
+@schema SceneOutput {
+  name! string
+}
+@llm scene {
+  provider: "openai"
+  model: "your-schema-capable-model"
+  api_key_env: "OPENAI_SCENE_API_KEY"
+}
+@pipeline generate_scene
+  llm.scene(user: "Describe a compact scene.", schema: "SceneOutput")
+@end
+```
+
+`@llm NAME` supplies provider/model/endpoint/timeout and the name of the key
+environment variable; the secret stays in that environment variable. The
+named action validates a literal schema reference during compilation and
+checks dynamic schema values before provider construction. There is no second
+`route` setting to keep in sync with the action name.
 
 `ollama_cloud` retains the provider's existing local default endpoint (`http://localhost:11434`). The alias does not redirect a caller to hosted Ollama. Cloud behavior requires an explicitly configured endpoint and is distinct from the native local `/api/chat` route.

@@ -71,45 +71,82 @@ func (request flowSchemaPromptRequest) promptRequest() flowPromptRequest {
 }
 
 func newSchemaPromptAction(global GlobalOptions, build providerBuilder, contracts map[string]llm.JSONSchema) action.AnyAction {
-	typed := action.New[flowSchemaPromptRequest, PromptResult](schemaPromptActionName, func(ctx context.Context, input flowSchemaPromptRequest) (PromptResult, error) {
-		if input.Schema == "" {
-			return PromptResult{}, xerr.Validation("ai.prompt.schema: schema name is required")
+	return newSchemaBoundPromptAction(
+		schemaPromptActionName,
+		global,
+		build,
+		contracts,
+		true,
+		"Run an LLM prompt with a visible @schema declaration as its output contract",
+		"ai", "prompt", "schema",
+	)
+}
+
+func newNamedLLMPromptAction(name string, global GlobalOptions, build providerBuilder, contracts map[string]llm.JSONSchema) action.AnyAction {
+	actionName := "llm." + name
+	return newSchemaBoundPromptAction(
+		actionName,
+		global,
+		build,
+		contracts,
+		false,
+		"Run a prompt with the named LLM configuration "+name+" and optionally bind a visible @schema output contract",
+		"ai", "llm", name,
+	)
+}
+
+func newSchemaBoundPromptAction(
+	actionName string,
+	global GlobalOptions,
+	build providerBuilder,
+	contracts map[string]llm.JSONSchema,
+	requireSchema bool,
+	description string,
+	tags ...string,
+) action.AnyAction {
+	typed := action.New[flowSchemaPromptRequest, PromptResult](actionName, func(ctx context.Context, input flowSchemaPromptRequest) (PromptResult, error) {
+		if requireSchema && input.Schema == "" {
+			return PromptResult{}, xerr.Validation(actionName + ": schema name is required")
 		}
-		if input.OutputSchema != nil {
-			return PromptResult{}, xerr.Validation("ai.prompt.schema: use either schema or output_schema, not both")
+		if input.Schema != "" && input.OutputSchema != nil {
+			return PromptResult{}, xerr.Validation(actionName + ": use either schema or output_schema, not both")
 		}
-		contract, ok := contracts[input.Schema]
-		if !ok {
-			return PromptResult{}, xerr.Validation(fmt.Sprintf("ai.prompt.schema: unknown schema %q", input.Schema))
-		}
+
 		request, err := input.promptRequest().toDomain()
 		if err != nil {
-			return PromptResult{}, xerr.Validation("ai.prompt.schema: invalid prompt request: " + err.Error())
+			return PromptResult{}, xerr.Validation(actionName + ": invalid prompt request: " + err.Error())
 		}
-		request.OutputSchema = &contract
-		return runPrompt(ctx, request, global, build, schemaPromptActionName)
-	}).Description("Run an LLM prompt with a visible @schema declaration as its output contract").Tag("ai", "prompt", "schema").Build()
-	return &strictSchemaPromptAction{AnyAction: typed}
+		if input.Schema != "" {
+			contract, ok := contracts[input.Schema]
+			if !ok {
+				return PromptResult{}, xerr.Validation(fmt.Sprintf("%s: unknown schema %q", actionName, input.Schema))
+			}
+			request.OutputSchema = &contract
+		}
+		return runPrompt(ctx, request, global, build, actionName)
+	}).Description(description).Tag(tags...).Build()
+	return &strictPromptAction{AnyAction: typed, name: actionName}
 }
 
-type strictSchemaPromptAction struct {
+type strictPromptAction struct {
 	action.AnyAction
+	name string
 }
 
-func (*strictSchemaPromptAction) IsolateActionInput() bool { return true }
+func (*strictPromptAction) IsolateActionInput() bool { return true }
 
-func (wrapped *strictSchemaPromptAction) DoAny(ctx context.Context, input any) (any, error) {
-	if err := validateRuntimeSchemaPromptFields(input); err != nil {
+func (wrapped *strictPromptAction) DoAny(ctx context.Context, input any) (any, error) {
+	if err := validateRuntimePromptFields(input, wrapped.name); err != nil {
 		return nil, err
 	}
 	return wrapped.AnyAction.DoAny(ctx, input)
 }
 
-func (wrapped *strictSchemaPromptAction) CloneWithHooks(hooks ...action.AnyHook) action.AnyAction {
-	return &strictSchemaPromptAction{AnyAction: wrapped.AnyAction.CloneWithHooks(hooks...)}
+func (wrapped *strictPromptAction) CloneWithHooks(hooks ...action.AnyHook) action.AnyAction {
+	return &strictPromptAction{AnyAction: wrapped.AnyAction.CloneWithHooks(hooks...), name: wrapped.name}
 }
 
-func validateRuntimeSchemaPromptFields(input any) error {
+func validateRuntimePromptFields(input any, actionName string) error {
 	value := reflect.ValueOf(input)
 	for value.IsValid() && (value.Kind() == reflect.Interface || value.Kind() == reflect.Pointer) {
 		if value.IsNil() {
@@ -125,7 +162,7 @@ func validateRuntimeSchemaPromptFields(input any) error {
 	for iterator.Next() {
 		name := iterator.Key().String()
 		if _, exists := fields[name]; !exists {
-			return xerr.Validation(fmt.Sprintf("ai.prompt.schema: unknown prompt field %q", name))
+			return xerr.Validation(fmt.Sprintf("%s: unknown prompt field %q", actionName, name))
 		}
 	}
 	return nil

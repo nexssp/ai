@@ -232,7 +232,7 @@ func validNamedLLMName(name string) bool {
 	return true
 }
 
-func namedLLMMaterializer(global GlobalOptions, builder providerBuilder) compiler.Materializer {
+func namedLLMMaterializer(global GlobalOptions, builder providerBuilder, contracts map[string]llm.JSONSchema) compiler.Materializer {
 	return func(req compiler.MaterializeReq) error {
 		if req.Meta == nil {
 			return nil
@@ -270,11 +270,7 @@ func namedLLMMaterializer(global GlobalOptions, builder providerBuilder) compile
 					return builder(options, prompt)
 				}
 			}
-			act := newPromptActionWith(namedGlobal, namedBuilder).ToBuilder().
-				Name("llm."+declaration.Name).
-				Description("Run one prompt with the named LLM configuration "+declaration.Name).
-				Tag("ai", "llm", declaration.Name).
-				Build()
+			act := newNamedLLMPromptAction(declaration.Name, namedGlobal, namedBuilder, contracts)
 			owner := compiler.DeclarationOwner(req.Meta, "llm", declaration.Name, "llm."+declaration.Name)
 			if err := req.Resolver.Mount(action.Library{
 				Name:    owner,

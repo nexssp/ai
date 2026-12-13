@@ -1,0 +1,138 @@
+@description "Inert catalog of the public NFlow surface supplied by nexssp/ai"
+@nflow_version ">=0.67.1"
+
+# This catalog file defines a static listing pipeline; it does not call a model,
+# retrieval service, store, local process, or file-writing action.
+# The commented invocation shapes below are examples only. Do not uncomment or
+# invoke them without configuring the named provider/host service and reviewing
+# their effects. The final pipeline.catalog_public_commands call returns only
+# the static catalog data.
+
+@require ../ as ai {
+  timeout: "60s"
+}
+
+# This visible schema materializes ai.prompt.schema and ai.schemas.* below.
+@schema CatalogOutput {
+  value! string
+}
+
+# This metadata-only pipeline materializes ai.tool_specs and ai.tool_specs.list.
+@schema CatalogToolArguments {}
+@schema CatalogToolResult {
+  accepted! bool
+}
+@pipeline catalog_metadata_only
+  :tool-schema=!CatalogToolArguments
+  :tool-description="A local metadata-only catalog example; returns a fixed acknowledgment."
+  :tool-result-schema=CatalogToolResult
+  { accepted: true }
+@end
+
+# A generated route, configured only with placeholder values and an intentionally
+# unreachable loopback endpoint. There is no credential value in this file.
+@llm catalog_local {
+  provider: "openai-compatible"
+  model: "replace-with-a-model"
+  base_url: "http://127.0.0.1:1/v1"
+  api_key_env: "AI_CATALOG_KEY"
+  timeout: "10s"
+}
+
+# These imports define reusable module pipelines; importing does not execute them.
+@include ai:nflows/lib/critic.nflow AS critic
+@include ai:nflows/lib/weights.nflow AS weights
+@include ai:nflows/lib/llama_cpp.nflow AS llama_cpp
+
+# Invoke this harmless pipeline to view the API list. It only returns strings.
+@pipeline catalog_public_commands
+  {
+    bundle_actions: [
+      "ai.prompt — flowPromptRequest -> PromptResult; provider completion/stream; requires provider/model configuration.",
+      "ai.team — TeamRequest -> TeamResult; sequential role completions; requires provider/model for each turn.",
+      "ai.decide — DecisionActionRequest -> DecisionActionResult; requires a decision-capable provider and dedicated decision model.",
+      "ai.cost.estimate — CostEstimateRequest -> CostEstimateResult; exact registered rate card; local estimate only, no reservation or billing.",
+      "ai.nflow.view — typed action result -> JSON-visible object for NFlow field access.",
+      "ai.weights.adapters — empty request -> available bounded file-editing adapter metadata.",
+      "ai.weights.inspect — WeightInspectRequest -> local checkpoint metadata and optional digest; reads files.",
+      "ai.weights.patch — WeightPatchRequest -> PatchResult; writes a new checkpoint copy/shards; never overwrites the source.",
+      "ai.retrieval.index — retrieval.Document -> IndexResult; requires host retrieval.Service; embeds and writes/replaces index records.",
+      "ai.retrieval.delete — RetrievalDeleteRequest -> DeleteResponse; requires host retrieval.Service; deletes index records.",
+      "ai.retrieval.search — SearchRequest -> SearchResponse; requires host retrieval.Service; embeds query and reads index.",
+      "ai.rag.answer — RAGAnswerActionRequest -> AnswerResponse; retrieval plus provider call; may send retrieved text to the model.",
+      "ai.memory.reply — memory request -> memory.Response; requires host Memory.Service/stores/completer; reads/writes memory and may call a model.",
+      "ai.skills.list — empty request -> approved skills; requires host Skills.Catalog; read-only lookup.",
+      "ai.skills.get — {name} -> approved skill text; requires host Skills.Catalog; read-only lookup.",
+      "ai.skills.draft — {name, instructions} -> inert draft receipt; requires host draft directory; writes a draft file, never activates it."
+    ],
+    materialized_actions: [
+      "ai.prompt.schema — visible @schema name plus ordinary prompt fields -> PromptResult; only when visible schemas exist; provider call if invoked.",
+      "ai.schemas.get — {name} -> one visible schema as JSON Schema; local metadata lookup.",
+      "ai.schemas.list — empty request -> visible schemas as JSON Schema; local metadata lookup.",
+      "ai.tool_specs — input map -> map with reserved ai_tool_specs; derives provider tool declarations from annotated pipelines.",
+      "ai.tool_specs.list — empty request -> typed tool-spec list; local metadata lookup.",
+      "ai.prompt.schema, ai.schemas.get/list, and ai.tool_specs/list are source/materialization dependent rather than unconditionally mounted."
+    ],
+    generated_route: [
+      "@llm NAME {provider, model, api_key_env?, base_url?, timeout?} declares a route; each declaration creates llm.NAME.",
+      "llm.NAME accepts the ordinary prompt fields and optional schema: \"VisibleSchema\"; schema is checked against visible @schema declarations.",
+      "api_key_env is an environment-variable name, never a key value; trusted workflows only because base_url and the variable name are workflow-selected."
+    ],
+    pipeline_modifiers: [
+      ":tool-schema=SchemaName or :tool-schema=!SchemaName — model-visible function arguments; ! requests strict arguments.",
+      ":tool-description=\"description\" — required with tool-schema.",
+      ":tool-result-schema=SchemaName — host-side result validation metadata; not sent as a vendor tool parameter."
+    ],
+    embedded_modules: [
+      "critic.pipeline.review — provider-backed review prompt; importing the module does not call a provider.",
+      "weights.pipeline.list_adapters — read-only adapter listing.",
+      "weights.pipeline.inspect — reads a local checkpoint; optional SHA-256 reads all checkpoint/shard data.",
+      "weights.pipeline.patch — writes a new SafeTensors/GGUF checkpoint output; use a disposable fixture and reviewed digest.",
+      "llama_cpp.pipeline.evaluate — delegates to host external.exec; launches a local process and is privileged."
+    ],
+    repository_workflows_not_global_actions: [
+      "nflows/retrieval_rag.nflow: pipeline.index_document, delete_document, search_sources, answer.",
+      "nflows/memory_skills_route.nflow: pipeline.reply_with_memory, reply_with_skill, propose_skill, route_request.",
+      "nflows/decision_route.nflow: pipeline.decision_route and its prompt/decision/fallback helpers.",
+      "nflows/critic.nflow: wrapper pipelines pipeline.review and legacy pipeline.si_ai_critic; nflows/weights_inspect.nflow: pipeline.inspect_weights.",
+      "nflows/roles.nflow and nflows/parallel_roles.nflow are example compositions, not additional registered AI actions."
+    ],
+    setup: [
+      "Default prompt calls: set LLM_PROVIDER and LLM_MODEL; optionally LLM_API_KEY, LLM_API_KEY_ENV, and LLM_BASE_URL, or use @require options provider, model, api_key_env, base_url, timeout, max_retries.",
+      "ai.decide: configure decision_provider/decision_model (or LLM_DECISION_PROVIDER/LLM_DECISION_MODEL), and decision key/base URL options or LLM_DECISION_API_KEY_ENV/LLM_DECISION_BASE_URL.",
+      "Retrieval, memory, and skills actions need host-injected Retrieval.Service, Memory.Service, and Skills.Catalog; AI does not create production adapters or credentials for them.",
+      "ai.prompt, ai.team, ai.decide, ai.rag.answer, ai.memory.reply, critic.pipeline.review, and llm.NAME may transmit data and incur provider charges if invoked.",
+      "ai.retrieval.index/delete, ai.skills.draft, ai.weights.patch, and llama_cpp.pipeline.evaluate can write data or run a local process; inspect and authorize before invoking."
+    ]
+  }
+@end
+
+pipeline.catalog_public_commands
+
+# Invocation shapes (kept commented so this file's default entrypoint stays inert):
+# { user: "<prompt>", model: "<approved-model>" } -> ai.prompt
+# { goal: "<goal>", agents: [{name: "analyst", role: "Analyst", instructions: "<instructions>"}, {name: "reviewer", role: "Reviewer", instructions: "<instructions>"}] } -> ai.team
+# { attempt_id: "<id>", max_output_tokens: 128, state: {task: "<task>"}, questions: [{id: "choice", type: "single_choice", instructions: "Choose one option.", criteria: [{id: "safe", description: "Prefer the safe option."}]}] } -> ai.decide
+# { attempt_id: "<id>", model: "<model>", rate_card_id: "<registered-card>", expected_currency: "USD", prompt_tokens: 100, completion_tokens: 20 } -> ai.cost.estimate
+# ai.cost.estimate -> ai.nflow.view
+# {} -> ai.weights.adapters
+# {model: {model_id: "fixture", format: "safetensors", adapter: "safetensors.scalar-delta.v1", path: "fixtures/model.safetensors"}, include_sha256: true} -> ai.weights.inspect
+# {model: {model_id: "fixture", format: "safetensors", adapter: "safetensors.scalar-delta.v1", path: "fixtures/model.safetensors"}, output_path: "outputs/model-copy.safetensors", source_sha256: "<digest from inspect>", edits: [{tensor: "<tensor>", index: 0, delta: 0.0}]} -> ai.weights.patch
+# {namespace: "test", id: "doc-1", text: "<document>"} -> ai.retrieval.index
+# {namespace: "test", document_id: "doc-1"} -> ai.retrieval.delete
+# {namespace: "test", query: "<query>", top_k: 3} -> ai.retrieval.search
+# {namespace: "test", query: "<question>", model: "<model>"} -> ai.rag.answer
+# {scope: {user_id: "<trusted-user>", conversation_id: "<conversation>"}, user_message: "<message>", remember: false} -> ai.memory.reply
+# ai.skills.list({})
+# ai.skills.get({name: "<approved-skill>"})
+# {name: "<draft-name>", instructions: "<draft text>"} -> ai.skills.draft
+# {name: "CatalogOutput"} -> ai.schemas.get
+# ai.schemas.list()
+# ai.prompt.schema(schema: "CatalogOutput", user: "<prompt>")
+# llm.catalog_local(user: "<prompt>", schema: "CatalogOutput")
+# {} -> ai.tool_specs
+# ai.tool_specs.list()
+# weights.pipeline.list_adapters
+# {model: {model_id: "fixture", format: "safetensors", adapter: "safetensors.scalar-delta.v1", path: "fixtures/model.safetensors"}, include_sha256: true} -> weights.pipeline.inspect
+# {goal: "<goal>", output: "<text>"} -> critic.pipeline.review
+# {llama_cli_path: "/path/to/llama-cli", model_path: "models/test.gguf", prompt: "<prompt>", n_predict: 1, temperature: 0.0} -> llama_cpp.pipeline.evaluate

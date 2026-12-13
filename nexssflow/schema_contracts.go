@@ -24,12 +24,8 @@ type schemaGetRequest struct {
 
 // schemaContractsMaterializer exposes visible @schema declarations as reusable
 // provider-neutral JSON Schema contracts for prompt and tool declarations.
-func schemaContractsMaterializer(global GlobalOptions, build providerBuilder) compiler.Materializer {
+func schemaContractsMaterializer(global GlobalOptions, build providerBuilder, contracts map[string]llm.JSONSchema) compiler.Materializer {
 	return func(req compiler.MaterializeReq) error {
-		contracts, err := schemaContractsFromMeta(req.Meta)
-		if err != nil {
-			return xerr.Internal("ai: convert visible Flow schemas", err)
-		}
 		get := action.New[schemaGetRequest, map[string]any](schemaGetActionName, func(_ context.Context, input schemaGetRequest) (map[string]any, error) {
 			schema, ok := contracts[input.Name]
 			if !ok {

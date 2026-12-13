@@ -8,37 +8,80 @@ import (
 	"strings"
 
 	"github.com/nexssp/flow/compiler"
+	schemaext "github.com/nexssp/flow/extensions/schema"
 	"github.com/nexssp/kernel/xerr"
 )
 
-func schemaPromptCompileContributions(_ map[string]any) compiler.PreprocessContributions {
+func schemaPromptCompileContributions(meta map[string]any) compiler.PreprocessContributions {
+	namedActions := namedLLMActionNames(meta)
+	argSchemas := make(map[string][]compiler.ArgFieldSpec)
+	for name := range namedActions {
+		argSchemas[name] = []compiler.ArgFieldSpec{{
+			Name:            "schema",
+			Kind:            compiler.ArgString,
+			DeclarationKind: schemaext.DeclarationKind,
+			Optional:        true,
+		}}
+	}
+	validator := func(ast compiler.Expr, _ map[string]any) error {
+		return walkSchemaPromptFields(ast, namedActions)
+	}
 	return compiler.PreprocessContributions{CompileOpts: []compiler.CompileOption{
-		compiler.WithASTValidators(validateSchemaPromptFields),
+		compiler.WithArgSchemas(argSchemas),
+		compiler.WithASTValidators(validator),
 	}}
 }
 
-func validateSchemaPromptFields(ast compiler.Expr, _ map[string]any) error {
-	return walkSchemaPromptFields(ast)
+func namedLLMActionNames(meta map[string]any) map[string]struct{} {
+	names := make(map[string]struct{})
+	if raw, exists := meta[namedLLMMetadataKey]; exists {
+		if declarations, ok := raw.([]namedLLMDeclaration); ok {
+			for _, declaration := range declarations {
+				names["llm."+declaration.Name] = struct{}{}
+			}
+		}
+	}
+	return names
 }
 
-func walkSchemaPromptFields(ast compiler.Expr) error {
+func walkSchemaPromptFields(ast compiler.Expr, namedActions map[string]struct{}) error {
 	if ast == nil {
 		return nil
 	}
-	if atom, ok := ast.(*compiler.Atom); ok && (atom.Name == schemaPromptActionName || strings.HasSuffix(atom.Name, ".prompt.schema")) {
-		if err := validateSchemaPromptArguments(atom); err != nil {
-			return err
+	if atom, ok := ast.(*compiler.Atom); ok {
+		switch {
+		case atom.Name == schemaPromptActionName || strings.HasSuffix(atom.Name, ".prompt.schema"):
+			if err := validateSchemaPromptArguments(atom); err != nil {
+				return err
+			}
+		case isNamedLLMAction(namedActions, atom.Name):
+			if err := validateNamedLLMPromptArguments(atom); err != nil {
+				return err
+			}
 		}
 	}
 	for _, child := range ast.Children() {
-		if err := walkSchemaPromptFields(child); err != nil {
+		if err := walkSchemaPromptFields(child, namedActions); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+func isNamedLLMAction(actions map[string]struct{}, name string) bool {
+	_, ok := actions[name]
+	return ok
+}
+
 func validateSchemaPromptArguments(atom *compiler.Atom) error {
+	return validatePromptArguments(atom, true)
+}
+
+func validateNamedLLMPromptArguments(atom *compiler.Atom) error {
+	return validatePromptArguments(atom, false)
+}
+
+func validatePromptArguments(atom *compiler.Atom, requireSchema bool) error {
 	if len(atom.Args) == 0 && !atom.HasArgumentObject {
 		return nil
 	}
@@ -56,8 +99,10 @@ func validateSchemaPromptArguments(atom *compiler.Atom) error {
 		}
 	}
 	// A runtime argument-map spread may provide schema; the action validates it.
-	if _, exists := atom.Args["schema"]; !exists && len(atom.ArgSpreads) == 0 {
-		return xerr.Validation("ai.prompt.schema: schema name is required")
+	if requireSchema {
+		if _, exists := atom.Args["schema"]; !exists && len(atom.ArgSpreads) == 0 {
+			return xerr.Validation("ai.prompt.schema: schema name is required")
+		}
 	}
 	return nil
 }

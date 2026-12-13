@@ -4,6 +4,8 @@
 
 ## Load the package
 
+For a single-file inventory of registered actions, generated named routes, schema/tool metadata, embedded modules, host setup, and side-effect boundaries, see [`ai_public_command_catalog.nflow`](ai_public_command_catalog.nflow). Its default pipeline returns static catalog data only.
+
 From a workflow in this checkout:
 
 ```nflow
@@ -51,11 +53,40 @@ Only explicitly annotated pipelines are exposed. The schema is compiled from NFl
 @end
 ```
 
-`@llm` is optional and separate from schema binding: it declares a provider/model route for a named `llm.NAME` call. Use it when a workflow needs an explicit route, not as a schema declaration or a required wrapper around `ai.prompt.schema`.
+`ai.prompt.schema` uses the bundle's default provider/model configuration. When a prompt needs a particular named route, call `llm.NAME` directly and pass the schema name there; no separate route selector is needed.
 
 ## Named LLM instances
 
 Declare reusable prompt actions directly in NFlow with `@llm NAME { provider: "...", model: "...", api_key_env: "...", base_url: "..." }`, then call them as `llm.NAME`. Each declaration has its own provider, model, optional endpoint, timeout, and API-key environment-variable name; secret values stay in the environment. When `api_key_env` is explicit, a missing or empty variable fails instead of silently using a provider-wide fallback key. Use Flow's `as NAME` pipeline binding to pass a response into later turns. See [`examples/three_named_groq.nflow`](examples/three_named_groq.nflow) for a three-key conversation.
+
+A named route action also accepts `schema: "SchemaName"`, binding a visible `@schema` without a separate `ai.schemas.get` step. This keeps route and output contract together, while each prompt can remain a reusable pipeline:
+
+```nflow
+@schema PromptRequest {
+  Task! string
+}
+@schema Answer {
+  answer! string
+}
+@llm fast {
+  provider: "groq"
+  model: "your-fast-model"
+  api_key_env: "GROQ_FAST_API_KEY"
+}
+@llm accurate {
+  provider: "openai"
+  model: "your-schema-capable-model"
+  api_key_env: "OPENAI_ACCURATE_API_KEY"
+}
+@pipeline quick_answer(request: !PromptRequest)
+  llm.fast(user: request.task, schema: "Answer")
+@end
+@pipeline careful_answer(request: !PromptRequest)
+  llm.accurate(user: request.task, schema: "Answer")
+@end
+```
+
+`api_key_env` is the environment-variable name, not the key itself; set each named variable in the host environment. The older bundle-wide settings remain the default for `ai.prompt` and `ai.prompt.schema`.
 
 Treat `@llm` declarations as trusted-workflow configuration: the workflow selects an environment-variable name and may select a `base_url`, so an untrusted workflow author could direct an available secret to an attacker-controlled endpoint. This package does not enforce an allowlist of accessible secrets or destinations. Shared or untrusted execution requires host-side secret isolation and allowlisting of permitted credentials and endpoints; do not expose broad process environment secrets to those workflows.
 

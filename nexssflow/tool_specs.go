@@ -41,17 +41,19 @@ func pipelineToolModifiers() []compiler.Modifier {
 }
 
 func aiMaterializer(global GlobalOptions, builder providerBuilder) compiler.Materializer {
-	namedLLM := namedLLMMaterializer(global, builder)
 	toolSpecs := pipelineToolSpecsMaterializer()
-	schemaContracts := schemaContractsMaterializer(global, builder)
 	return func(req compiler.MaterializeReq) error {
-		if err := namedLLM(req); err != nil {
+		contracts, err := schemaContractsFromMeta(req.Meta)
+		if err != nil {
+			return xerr.Internal("ai: convert visible Flow schemas", err)
+		}
+		if err := namedLLMMaterializer(global, builder, contracts)(req); err != nil {
 			return err
 		}
 		if err := toolSpecs(req); err != nil {
 			return err
 		}
-		return schemaContracts(req)
+		return schemaContractsMaterializer(global, builder, contracts)(req)
 	}
 }
 
