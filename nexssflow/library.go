@@ -186,6 +186,8 @@ func bundleWithBuilderAndServices(global GlobalOptions, builder providerBuilder,
 		ExportedModules: []string{criticModule, weightsModule, llamaCppModule},
 		AcceptedOptions: append([]string(nil), acceptedOptions...),
 		Directives:      []compiler.Directive{namedLLMDirective},
+		OnPreprocess:    schemaPromptCompileContributions,
+		InheritScope:    inheritPromptSchemas,
 		Modifiers:       pipelineToolModifiers(),
 		Materialize:     aiMaterializer(global, builder),
 		Libraries: []action.Library{{

@@ -236,7 +236,7 @@ pipeline.ask_with_tools`
 	if err != nil {
 		t.Fatalf("parse host result schema: %v", err)
 	}
-	if resultSchema.Type != "object" || resultSchema.Properties["count"].Type != "integer" || !slices.Equal(resultSchema.Required, []string{"count"}) || resultSchema.AdditionalProperties == nil || *resultSchema.AdditionalProperties {
+	if resultSchema.Type != "object" || resultSchema.Properties["count"].Type != "number" || !slices.Equal(resultSchema.Required, []string{"count"}) || resultSchema.AdditionalProperties == nil || *resultSchema.AdditionalProperties {
 		t.Fatalf("host result schema = %+v, want a required, closed count object", tool.Function.ResultSchema)
 	}
 	tool = provider.request.Tools[1]
@@ -283,6 +283,7 @@ func TestSchemaContractsExposeRecursiveNFlowDeclarations(t *testing.T) {
   items []Child
   optional *string
   payload any
+  metadata map[string]any
 }
 @schema Output {
   value string ` + "`validate:\"required\"`" + `
@@ -313,7 +314,7 @@ pipeline.get_parent_schema`
 		t.Fatalf("nested child contract = %+v", child)
 	}
 	items := schema.Properties["items"]
-	if items.Type != "array" || items.Items == nil || items.Items.Properties["score"].Type != "integer" {
+	if items.Type != "array" || items.Items == nil || items.Items.Properties["score"].Type != "number" {
 		t.Fatalf("nested array contract = %+v", items)
 	}
 	if optional := schema.Properties["optional"]; optional.Type != "string" || !optional.Nullable {
@@ -321,6 +322,9 @@ pipeline.get_parent_schema`
 	}
 	if payload := schema.Properties["payload"]; payload.Type != "" {
 		t.Fatalf("unconstrained field type = %q, want omitted", payload.Type)
+	}
+	if metadata := schema.Properties["metadata"]; metadata.Type != "object" || metadata.AdditionalProperties == nil || !*metadata.AdditionalProperties {
+		t.Fatalf("map field contract = %+v, want an open object map", metadata)
 	}
 
 	listSource := declarations + `@pipeline list_schemas
@@ -358,6 +362,102 @@ pipeline.generate_structured`
 	}
 	if provider.request.OutputSchema == nil || provider.request.OutputSchema.Properties["value"].Type != "string" {
 		t.Fatalf("NFlow-derived output schema did not reach provider: %+v", provider.request.OutputSchema)
+	}
+}
+
+func TestPromptSchemaBindsDeclaredSchemaWithoutLookupAction(t *testing.T) {
+	provider := &schemaCapableFakeProvider{fakeProvider: &fakeProvider{response: llm.Response{Content: `{"value":"ok"}`}}}
+	providerBuilds := 0
+	bundle, err := NewBundleWithProviderBuilder(GlobalOptions{}, func(GlobalOptions, LLMDecl) (llm.Provider, error) {
+		providerBuilds++
+		return provider, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := runner.BuildConfig(append(native.Bundles(), bundle))
+	if err != nil {
+		t.Fatalf("BuildConfig: %v", err)
+	}
+	source := `@schema Output {
+  value! string
+}
+@pipeline generate
+  { user: "Return a JSON object.", schema: "Output" } -> ai.prompt.schema
+@end
+pipeline.generate`
+	result, err := runner.Execute(t.Context(), cfg, source, "named-output-schema.nflow", map[string]any{})
+	if err != nil {
+		t.Fatalf("execute schema-bound prompt: %v", err)
+	}
+	if got, ok := result.Output.(PromptResult); !ok || got.Content != `{"value":"ok"}` {
+		t.Fatalf("schema-bound prompt output = %#v, want validated PromptResult", result.Output)
+	}
+	if providerBuilds != 1 || provider.calls != 1 {
+		t.Fatalf("provider builds/calls = %d/%d, want one of each", providerBuilds, provider.calls)
+	}
+	if schema := provider.request.OutputSchema; schema == nil || schema.Properties["value"].Type != "string" || !slices.Equal(schema.Required, []string{"value"}) || schema.AdditionalProperties == nil || *schema.AdditionalProperties {
+		t.Fatalf("declared output schema = %+v, want a required closed object", schema)
+	}
+
+	badResponseSource := `@schema Output {
+  value! string
+}
+@pipeline generate
+  { user: "Return a JSON object.", schema: "Output" } -> ai.prompt.schema
+@end
+pipeline.generate`
+	provider.response.Content = `{"other":"not allowed"}`
+	if _, err := runner.Execute(t.Context(), cfg, badResponseSource, "invalid-named-output-schema.nflow", map[string]any{}); err == nil {
+		t.Fatal("schema-bound prompt accepted a response that violates its declared schema")
+	}
+
+	unknownSource := `@pipeline generate
+  { user: "Do not dispatch.", schema: "Missing" } -> ai.prompt.schema
+@end
+pipeline.generate`
+	if _, err := runner.Execute(t.Context(), cfg, unknownSource, "unknown-output-schema.nflow", map[string]any{}); err == nil || !strings.Contains(err.Error(), `unknown schema "Missing"`) {
+		t.Fatalf("unknown schema error = %v, want a validation error naming Missing", err)
+	}
+	if providerBuilds != 2 || provider.calls != 2 {
+		t.Fatalf("unknown schema reached provider: builds/calls = %d/%d, want 2/2 after prior valid and invalid-output runs", providerBuilds, provider.calls)
+	}
+	staticKnownSource := `@schema Output {
+  value! string
+}
+@pipeline generate
+  ai.prompt.schema(user: "Return a JSON object.", schema: "Output")
+@end
+pipeline.generate`
+	if _, err := runner.Compile(t.Context(), cfg, staticKnownSource, "known-named-output-schema.nflow"); err != nil {
+		t.Fatalf("compile known named schema reference: %v", err)
+	}
+	staticUnknownSource := `@schema Output {
+  value! string
+}
+@pipeline generate
+  ai.prompt.schema(user: "Do not dispatch.", schema: "Missing")
+@end
+pipeline.generate`
+	if _, err := runner.Compile(t.Context(), cfg, staticUnknownSource, "unknown-named-output-schema.nflow"); err == nil || !strings.Contains(err.Error(), `unknown schema "Missing"`) {
+		t.Fatalf("compile-time unknown schema error = %v, want a validation error naming Missing", err)
+	}
+	if providerBuilds != 2 || provider.calls != 2 {
+		t.Fatalf("compile-time unknown schema built or called provider: builds/calls = %d/%d, want 2/2", providerBuilds, provider.calls)
+	}
+
+	conflictingSource := `@schema Output {
+  value! string
+}
+@pipeline generate
+  { user: "Do not dispatch.", schema: "Output", output_schema: { type: "object" } } -> ai.prompt.schema
+@end
+pipeline.generate`
+	if _, err := runner.Execute(t.Context(), cfg, conflictingSource, "conflicting-output-schemas.nflow", map[string]any{}); err == nil || !strings.Contains(err.Error(), "use either schema or output_schema") {
+		t.Fatalf("conflicting schema inputs error = %v, want a validation error", err)
+	}
+	if providerBuilds != 2 || provider.calls != 2 {
+		t.Fatalf("conflicting schema inputs reached provider: builds/calls = %d/%d, want 2/2", providerBuilds, provider.calls)
 	}
 }
 

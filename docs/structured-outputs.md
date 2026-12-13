@@ -39,7 +39,7 @@ All returned tool calls are checked for valid JSON object arguments, matching de
 
 ## NFlow contracts
 
-Visible `@schema` declarations are materialized as reusable JSON-shaped contracts through `ai.schemas.get` and `ai.schemas.list`, so they can be projected and passed between Flow actions. `ai.tool_specs.list` continues to return typed tool specs; its optional host-only `result_schema` is also a JSON-shaped object and is parsed into the same recursive contract for validation. A pipeline can declare its model arguments separately from its result contract:
+Visible `@schema` declarations are converted through Flow's canonical recursive schema converter and materialized as reusable contracts. `ai.schemas.get` and `ai.schemas.list` remain available when a workflow needs to inspect, project, or pass a JSON-shaped contract. `ai.tool_specs.list` continues to return typed tool specs; its optional host-only `result_schema` is also a JSON-shaped object and is parsed into the same recursive contract for validation. A pipeline can declare its model arguments separately from its result contract:
 
 ```nflow
 @schema LookupArguments {
@@ -58,11 +58,24 @@ Visible `@schema` declarations are materialized as reusable JSON-shaped contract
 @end
 ```
 
-A caller can fetch a visible schema and pass it directly to `ai.prompt`:
+A caller can bind a visible schema directly without fetching it as a separate action. When visible `@schema` declarations are present, a literal in the named-argument form is checked against them while compiling:
 
 ```nflow
-{ name: "LookupResult" } -> ai.schemas.get as contract
--> { user: "Return the answer as JSON.", output_schema: contract } -> ai.prompt
+ai.prompt.schema(user: "Return the answer as JSON.", schema: "LookupResult")
 ```
+
+`ai.prompt.schema` accepts the regular prompt fields plus the schema's visible
+name. A literal named `schema` is checked against visible declarations during
+compilation. An argument-map spread can also provide `schema`; because its keys
+are dynamic, the required schema name, visible-schema lookup, allowed fields,
+and typed values are checked at runtime before provider construction. Projected
+and dynamic maps remain valid under the same runtime checks. The materialized
+schema and tool-spec actions follow the `@require` namespace alias (for example,
+`llm_ai.prompt.schema` when imported `as llm_ai`).
+Existing `ai.prompt` calls that pass `output_schema` directly remain supported.
+`@llm` declarations configure named provider/model routes for `llm.NAME`; they
+do not declare or select schemas. Use a named route when that provider
+configuration is reused, and use `ai.prompt.schema` with the host's
+default/configured provider when only direct schema binding is needed.
 
 `ollama_cloud` retains the provider's existing local default endpoint (`http://localhost:11434`). The alias does not redirect a caller to hosted Ollama. Cloud behavior requires an explicitly configured endpoint and is distinct from the native local `/api/chat` route.

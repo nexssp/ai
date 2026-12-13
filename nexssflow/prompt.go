@@ -11,7 +11,7 @@ import (
 )
 
 // ProviderBuilder lets a host supply a Provider implementation, such as a
-// gateway, to the ai.prompt, ai.team, and ai.rag.answer Flow actions.
+// gateway, to ai.prompt, ai.prompt.schema, ai.team, and ai.rag.answer.
 type ProviderBuilder func(GlobalOptions, LLMDecl) (llm.Provider, error)
 
 type providerBuilder = ProviderBuilder
@@ -28,23 +28,27 @@ func newPromptActionWith(global GlobalOptions, build providerBuilder) *action.Bu
 		if conversionErr != nil {
 			return PromptResult{}, xerr.Validation("ai.prompt: invalid currency metadata: " + conversionErr.Error())
 		}
-		if err := validatePromptMessages(req); err != nil {
-			return PromptResult{}, err
-		}
-		if req.Stream && req.Model == "" {
-			req.Model = firstNonEmpty(global.DefaultModel, os.Getenv("LLM_MODEL"))
-		}
-		if build == nil {
-			return PromptResult{}, xerr.Internal("ai.prompt: provider builder is unavailable")
-		}
-		provider, err := build(global, LLMDecl{
-			Provider: req.Provider,
-			Model:    req.Model,
-			BaseURL:  req.BaseURL,
-		})
-		if err != nil {
-			return PromptResult{}, completionError(err)
-		}
-		return complete(ctx, provider, req)
+		return runPrompt(ctx, req, global, build, "ai.prompt")
 	}).Description("Run one LLM attempt and return typed content and usage").Tag("ai", "prompt").Build()
+}
+
+func runPrompt(ctx context.Context, req PromptRequest, global GlobalOptions, build providerBuilder, actionName string) (PromptResult, error) {
+	if err := validatePromptMessages(req); err != nil {
+		return PromptResult{}, err
+	}
+	if req.Stream && req.Model == "" {
+		req.Model = firstNonEmpty(global.DefaultModel, os.Getenv("LLM_MODEL"))
+	}
+	if build == nil {
+		return PromptResult{}, xerr.Internal(actionName + ": provider builder is unavailable")
+	}
+	provider, err := build(global, LLMDecl{
+		Provider: req.Provider,
+		Model:    req.Model,
+		BaseURL:  req.BaseURL,
+	})
+	if err != nil {
+		return PromptResult{}, completionError(err)
+	}
+	return complete(ctx, provider, req)
 }

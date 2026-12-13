@@ -43,7 +43,7 @@ func pipelineToolModifiers() []compiler.Modifier {
 func aiMaterializer(global GlobalOptions, builder providerBuilder) compiler.Materializer {
 	namedLLM := namedLLMMaterializer(global, builder)
 	toolSpecs := pipelineToolSpecsMaterializer()
-	schemaContracts := schemaContractsMaterializer()
+	schemaContracts := schemaContractsMaterializer(global, builder)
 	return func(req compiler.MaterializeReq) error {
 		if err := namedLLM(req); err != nil {
 			return err
@@ -74,7 +74,7 @@ func pipelineToolSpecsMaterializer() compiler.Materializer {
 			return append([]llm.ToolSpec(nil), specs...), nil
 		}).Description("Return function tool specs derived from @pipeline and @schema declarations").Tag("ai", "tools").Build()
 		owner := compiler.DeclarationOwner(req.Meta, ID, "tool_specs", toolSpecsActionName)
-		if err := req.Resolver.Mount(action.Library{
+		if err := mountAIMaterializedLibrary(req, action.Library{
 			Name:    owner,
 			Actions: []action.AnyAction{act, listAct},
 		}); err != nil {
@@ -190,7 +190,11 @@ func pipelineToolSpecFromMeta(meta map[string]any, pipelineName string, config p
 	if !found {
 		return llm.ToolSpec{}, false, fmt.Errorf("@pipeline %q: :%s=%s: unknown schema", pipelineName, toolSchemaModifierName, schemaName)
 	}
-	parameters, err := flowJSONSchemaValue(flowSchemaToJSONSchema(targetSchema, strict))
+	converted, err := flowSchemaToJSONSchema(targetSchema, strict)
+	if err != nil {
+		return llm.ToolSpec{}, false, fmt.Errorf("@pipeline %q: convert tool schema: %w", pipelineName, err)
+	}
+	parameters, err := flowJSONSchemaValue(converted)
 	if err != nil {
 		return llm.ToolSpec{}, false, fmt.Errorf("@pipeline %q: encode tool schema: %w", pipelineName, err)
 	}
@@ -215,7 +219,10 @@ func toolResultSchemaFromMeta(meta map[string]any, pipelineName string, config p
 	if !found {
 		return nil, fmt.Errorf("@pipeline %q: :%s=%s: unknown schema", pipelineName, toolResultSchemaModifierName, config.resultSchemaName)
 	}
-	converted := flowSchemaToJSONSchema(target, true)
+	converted, err := flowSchemaToJSONSchema(target, true)
+	if err != nil {
+		return nil, fmt.Errorf("@pipeline %q: convert tool result schema: %w", pipelineName, err)
+	}
 	value, err := flowJSONSchemaValue(converted)
 	if err != nil {
 		return nil, fmt.Errorf("@pipeline %q: encode tool result schema: %w", pipelineName, err)

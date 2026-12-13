@@ -16,7 +16,7 @@ Set `LLM_PROVIDER` to any provider supported by `engine/llm`, and provide `LLM_M
 
 ## Typed actions
 
-The library exports `ai.prompt`, `ai.schemas.get`, `ai.schemas.list`, `ai.tool_specs`, `ai.tool_specs.list`, `ai.team`, `ai.decide`, `ai.cost.estimate`, and the bounded `ai.weights.adapters`, `ai.weights.inspect`, and `ai.weights.patch` actions. Each action has a typed contract. `ai.prompt` returns content, model/provider, token counts, usage, and explicitly carried IDs/context; it does not merge arbitrary Flow state fields. `ai.team` executes two or more declared role turns sequentially and returns typed role outputs and per-turn usage.
+The library exports `ai.prompt`, `ai.prompt.schema`, `ai.schemas.get`, `ai.schemas.list`, `ai.tool_specs`, `ai.tool_specs.list`, `ai.team`, `ai.decide`, `ai.cost.estimate`, and the bounded `ai.weights.adapters`, `ai.weights.inspect`, and `ai.weights.patch` actions. Each action has a typed contract. `ai.prompt` returns content, model/provider, token counts, usage, and explicitly carried IDs/context; it does not merge arbitrary Flow state fields. `ai.team` executes two or more declared role turns sequentially and returns typed role outputs and per-turn usage.
 
 ## Function tools from NFlow metadata
 
@@ -40,7 +40,18 @@ Avoid repeating provider JSON in a prompt request. A pipeline becomes an LLM-cal
 @end
 ```
 
-Only explicitly annotated pipelines are exposed. The schema is compiled from NFlow metadata during materialization, and a missing schema or description is a compile-time error. `ai.schemas.get` and `ai.schemas.list` expose visible `@schema` declarations as recursive JSON-shaped JSON Schema contracts for `ai.prompt.output_schema` and other typed calls. Output contracts default to strict provider enforcement; set `output_schema_mode: "best_effort"` only when you accept local validation for unsupported or unknown provider/model capabilities. See the [provider capability matrix and schema rules](../docs/structured-outputs.md).
+Only explicitly annotated pipelines are exposed. The schema is compiled from NFlow metadata during materialization, and a missing schema or description is a compile-time error. `ai.prompt.schema` accepts the ordinary prompt fields plus `schema: "SchemaName"` and binds a visible `@schema` directly, without an `ai.schemas.get` step or a manually constructed JSON Schema map. When visible declarations are present, a literal schema name in named action arguments is checked at compile time; projected or dynamic inputs are checked at runtime before provider construction. Existing `ai.prompt` requests with inline `output_schema` remain supported. `ai.schemas.get` and `ai.schemas.list` remain useful when a workflow needs to inspect, project, or pass a JSON-shaped contract. Output contracts default to strict provider enforcement; set `output_schema_mode: "best_effort"` only when you accept local validation for unsupported or unknown provider/model capabilities. See the [provider capability matrix and schema rules](../docs/structured-outputs.md).
+
+```nflow
+@schema Answer {
+  answer! string
+}
+@pipeline ask
+  { user: "Answer with a short JSON object.", schema: "Answer" } -> ai.prompt.schema
+@end
+```
+
+`@llm` is optional and separate from schema binding: it declares a provider/model route for a named `llm.NAME` call. Use it when a workflow needs an explicit route, not as a schema declaration or a required wrapper around `ai.prompt.schema`.
 
 ## Named LLM instances
 
