@@ -1,7 +1,7 @@
 @description "Route a request to conversation/user memory, a host-approved skill, or an inert skill draft"
-@nflow_version ">=0.67.1"
+@nflow_version ">=0.127.1"
 @require ../ as ai {
-    timeout: "30s"
+  timeout: "30s"
 }
 
 @symbols routes {
@@ -16,7 +16,7 @@
 }
 
 @schema MemorySkillsRequest {
-    route string `validate:"required,oneof=memory skill draft"`
+    route! string `validate:"oneof=memory skill draft"`
     user_id *string
     conversation_id *string
     memory_scope *string `validate:"omitempty,oneof=conversation user"`
@@ -27,85 +27,81 @@
     draft_instructions *string
 }
 
-@pipeline reply_with_memory
-  :request-schema=!MemorySkillsRequest
+@pipeline reply_with_memory(request: !MemorySkillsRequest)
     {
-        .user_id,
-        .conversation_id,
-        .memory_scope,
-        .user_message,
-        .remember
+      request.user_id,
+      request.conversation_id,
+      request.memory_scope,
+      request.user_message,
+      request.remember
     }
     -> match {
-        .memory_scope == "user"
-          -> {
-            scope: { .user_id, .conversation_id, memory_scope: "user" },
-            .user_message,
-            .remember
-        },
-        _
-          -> {
-            scope: { .user_id, .conversation_id, memory_scope: "conversation" },
-            .user_message,
-            .remember
-        }
+      .memory_scope == "user"
+      -> {
+        scope: { .user_id, .conversation_id, memory_scope: "user" },
+        .user_message,
+        .remember
+      },
+      _
+      -> {
+        scope: { .user_id, .conversation_id, memory_scope: "conversation" },
+        .user_message,
+        .remember
+      }
     }
     -> ai.memory.reply
     ? on_error {
-        xerr.KindUnavailable
-          -> {status: outcomes.memory_unavailable, user_id: input.user_id},
-        else
-          -> error.reraise
+      xerr.KindUnavailable
+      -> {status: outcomes.memory_unavailable, user_id: input.user_id},
+      else
+      -> error.reraise
     }
 @end
 
-@pipeline reply_with_skill
-  :request-schema=!MemorySkillsRequest
+@pipeline reply_with_skill(request: !MemorySkillsRequest)
     {
-        .skill_name,
-        .user_message
+      request.skill_name,
+      request.user_message
     }
     -> {name: .skill_name}
     -> ai.skills.get
     -> {
-        system: .instructions,
-        user: input.user_message,
-        max_tokens: 160
+      system: .instructions,
+      user: (request.user_message),
+      max_tokens: 160
     }
     -> ai.prompt
 @end
 
-@pipeline propose_skill
-  :request-schema=!MemorySkillsRequest
+@pipeline propose_skill(request: !MemorySkillsRequest)
     {
-        name: .draft_name,
-        instructions: .draft_instructions
+      name: request.draft_name,
+      instructions: request.draft_instructions
     }
     -> ai.skills.draft
 @end
 
-@pipeline route_request
-  :request-schema=!MemorySkillsRequest
+@pipeline route_request(request: !MemorySkillsRequest)
     {
-        .route,
-        .user_id,
-        .conversation_id,
-        .memory_scope,
-        .user_message,
-        .remember,
-        .skill_name,
-        .draft_name,
-        .draft_instructions
+      request.route,
+      request.user_id,
+      request.conversation_id,
+      request.memory_scope,
+      request.user_message,
+      request.remember,
+      request.skill_name,
+      request.draft_name,
+      request.draft_instructions
     }
     -> match {
-        .route == routes.memory
-          -> pipeline.reply_with_memory,
-        .route == routes.skill
-          -> pipeline.reply_with_skill,
-        .route == routes.draft
-          -> pipeline.propose_skill,
-        _
-          -> {status: outcomes.unknown_route, route: .route}
+      .route == routes.memory
+      -> pipeline.reply_with_memory,
+      .route == routes.skill
+      -> pipeline.reply_with_skill,
+      .route == routes.draft
+      -> pipeline.propose_skill,
+      _
+      -> {status: outcomes.unknown_route, route: .route}
     }
 @end
 

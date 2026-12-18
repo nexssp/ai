@@ -7,28 +7,27 @@
 # Use URL-backed image results when possible so the workflow carries asset
 # references rather than large base64 image payloads.
 @schema CreativeImageBrief {
-    brief string `json:"brief" validate:"required"`
+    brief! string `validate:"min=1"`
 }
-@pipeline creative_image_board
-  :request-schema=!CreativeImageBrief
+@pipeline creative_image_board(request: !CreativeImageBrief)
     (
         ai.prompt(
           system: "ROLE: COMPOSITION DIRECTOR. Turn the creative brief into concrete subject, framing, and scene details. Preserve the brief's central idea.",
-          user: "Creative brief:\n" + .brief,
+          user: ("Creative brief:\n" + request.brief),
           max_tokens: 180,
           temperature: 0.3
         )
         &
         ai.prompt(
           system: "ROLE: COLOR DESIGNER. Recommend a distinctive, coherent palette and material cues for the creative brief. Preserve the brief's central idea.",
-          user: "Creative brief:\n" + .brief,
+          user: ("Creative brief:\n" + request.brief),
           max_tokens: 160,
           temperature: 0.3
         )
         &
         ai.prompt(
           system: "ROLE: LIGHTING DIRECTOR. Specify lighting, atmosphere, and camera treatment for the creative brief. Preserve the brief's central idea.",
-          user: "Creative brief:\n" + .brief,
+          user: ("Creative brief:\n" + request.brief),
           max_tokens: 160,
           temperature: 0.3
         )

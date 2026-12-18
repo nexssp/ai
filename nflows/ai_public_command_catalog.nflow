@@ -1,5 +1,5 @@
 @description "Inert catalog of the public NFlow surface supplied by nexssp/ai"
-@nflow_version ">=0.67.1"
+@nflow_version ">=0.127.1"
 
 # This catalog file defines a static listing pipeline; it does not call a model,
 # retrieval service, store, local process, or file-writing action.
@@ -48,63 +48,63 @@
 @pipeline catalog_public_commands
   {
     bundle_actions: [
-      "ai.prompt — flowPromptRequest -> PromptResult; provider completion/stream; requires provider/model configuration.",
-      "ai.image.generate — {provider?, model?, base_url?, prompt} -> {provider, model?, images}; requires a host-injected image provider builder.",
-      "ai.team — TeamRequest -> TeamResult; sequential role completions; requires provider/model for each turn.",
-      "ai.decide — DecisionActionRequest -> DecisionActionResult; requires a decision-capable provider and dedicated decision model.",
-      "ai.cost.estimate — CostEstimateRequest -> CostEstimateResult; exact registered rate card; local estimate only, no reservation or billing.",
-      "ai.nflow.view — typed action result -> JSON-visible object for NFlow field access.",
-      "ai.weights.adapters — empty request -> available bounded file-editing adapter metadata.",
-      "ai.weights.inspect — WeightInspectRequest -> local checkpoint metadata and optional digest; reads files.",
-      "ai.weights.patch — WeightPatchRequest -> PatchResult; writes a new checkpoint copy/shards; never overwrites the source.",
-      "ai.retrieval.index — retrieval.Document -> IndexResult; requires host retrieval.Service; embeds and writes/replaces index records.",
-      "ai.retrieval.delete — RetrievalDeleteRequest -> DeleteResponse; requires host retrieval.Service; deletes index records.",
-      "ai.retrieval.search — SearchRequest -> SearchResponse; requires host retrieval.Service; embeds query and reads index.",
-      "ai.rag.answer — RAGAnswerActionRequest -> AnswerResponse; retrieval plus provider call; may send retrieved text to the model.",
-      "ai.memory.reply — memory request -> memory.Response; requires host Memory.Service/stores/completer; reads/writes memory and may call a model.",
-      "ai.skills.list — empty request -> approved skills; requires host Skills.Catalog; read-only lookup.",
-      "ai.skills.get — {name} -> approved skill text; requires host Skills.Catalog; read-only lookup.",
-      "ai.skills.draft — {name, instructions} -> inert draft receipt; requires host draft directory; writes a draft file, never activates it."
+    "ai.prompt — flowPromptRequest -> PromptResult; provider completion/stream; requires provider/model configuration.",
+    "ai.image.generate — {provider?, model?, base_url?, prompt} -> {provider, model?, images}; requires a host-injected image provider builder.",
+    "ai.team — TeamRequest -> TeamResult; sequential role completions; requires provider/model for each turn.",
+    "ai.decide — DecisionActionRequest -> DecisionActionResult; requires a decision-capable provider and dedicated decision model.",
+    "ai.cost.estimate — CostEstimateRequest -> CostEstimateResult; exact registered rate card; local estimate only, no reservation or billing.",
+    "ai.nflow.view — typed action result -> JSON-visible object for NFlow field access.",
+    "ai.weights.adapters — empty request -> available bounded file-editing adapter metadata.",
+    "ai.weights.inspect — WeightInspectRequest -> local checkpoint metadata and optional digest; reads files.",
+    "ai.weights.patch — WeightPatchRequest -> PatchResult; writes a new checkpoint copy/shards; never overwrites the source.",
+    "ai.retrieval.index — retrieval.Document -> IndexResult; requires host retrieval.Service; embeds and writes/replaces index records.",
+    "ai.retrieval.delete — RetrievalDeleteRequest -> DeleteResponse; requires host retrieval.Service; deletes index records.",
+    "ai.retrieval.search — SearchRequest -> SearchResponse; requires host retrieval.Service; embeds query and reads index.",
+    "ai.rag.answer — RAGAnswerActionRequest -> AnswerResponse; retrieval plus provider call; may send retrieved text to the model.",
+    "ai.memory.reply — memory request -> memory.Response; requires host Memory.Service/stores/completer; reads/writes memory and may call a model.",
+    "ai.skills.list — empty request -> approved skills; requires host Skills.Catalog; read-only lookup.",
+    "ai.skills.get — {name} -> approved skill text; requires host Skills.Catalog; read-only lookup.",
+    "ai.skills.draft — {name, instructions} -> inert draft receipt; requires host draft directory; writes a draft file, never activates it."
     ],
     materialized_actions: [
-      "ai.prompt.schema — visible @schema name plus ordinary prompt fields -> PromptResult; only when visible schemas exist; provider call if invoked.",
-      "ai.schemas.get — {name} -> one visible schema as JSON Schema; local metadata lookup.",
-      "ai.schemas.list — empty request -> visible schemas as JSON Schema; local metadata lookup.",
-      "ai.tool_specs — input map -> map with reserved ai_tool_specs; derives provider tool declarations from annotated pipelines.",
-      "ai.tool_specs.list — empty request -> typed tool-spec list; local metadata lookup.",
-      "ai.prompt.schema, ai.schemas.get/list, and ai.tool_specs/list are source/materialization dependent rather than unconditionally mounted."
+    "ai.prompt.schema — visible @schema name plus ordinary prompt fields -> PromptResult; only when visible schemas exist; provider call if invoked.",
+    "ai.schemas.get — {name} -> one visible schema as JSON Schema; local metadata lookup.",
+    "ai.schemas.list — empty request -> visible schemas as JSON Schema; local metadata lookup.",
+    "ai.tool_specs — input map -> map with reserved ai_tool_specs; derives provider tool declarations from annotated pipelines.",
+    "ai.tool_specs.list — empty request -> typed tool-spec list; local metadata lookup.",
+    "ai.prompt.schema, ai.schemas.get/list, and ai.tool_specs/list are source/materialization dependent rather than unconditionally mounted."
     ],
     generated_route: [
-      "@llm NAME {provider, model, api_key_env?, base_url?, timeout?} declares a route; each declaration creates llm.NAME.",
-      "llm.NAME accepts the ordinary prompt fields and optional schema: \"VisibleSchema\"; schema is checked against visible @schema declarations.",
-      "api_key_env is an environment-variable name, never a key value; trusted workflows only because base_url and the variable name are workflow-selected."
+    "@llm NAME {provider, model, api_key_env?, base_url?, timeout?} declares a route; each declaration creates llm.NAME.",
+    "llm.NAME accepts the ordinary prompt fields and optional schema: \"VisibleSchema\"; schema is checked against visible @schema declarations.",
+    "api_key_env is an environment-variable name, never a key value; trusted workflows only because base_url and the variable name are workflow-selected."
     ],
     pipeline_modifiers: [
-      ":tool-schema=SchemaName or :tool-schema=!SchemaName — model-visible function arguments; ! requests strict arguments.",
-      ":tool-description=\"description\" — required with tool-schema.",
-      ":tool-result-schema=SchemaName — host-side result validation metadata; not sent as a vendor tool parameter."
+    ":tool-schema=SchemaName or :tool-schema=!SchemaName — model-visible function arguments; ! requests strict arguments.",
+    ":tool-description=\"description\" — required with tool-schema.",
+    ":tool-result-schema=SchemaName — host-side result validation metadata; not sent as a vendor tool parameter."
     ],
     embedded_modules: [
-      "critic.pipeline.review — provider-backed review prompt; importing the module does not call a provider.",
-      "weights.pipeline.list_adapters — read-only adapter listing.",
-      "weights.pipeline.inspect — reads a local checkpoint; optional SHA-256 reads all checkpoint/shard data.",
-      "weights.pipeline.patch — writes a new SafeTensors/GGUF checkpoint output; use a disposable fixture and reviewed digest.",
-      "llama_cpp.pipeline.evaluate — delegates to host external.exec; launches a local process and is privileged."
+    "critic.pipeline.review — provider-backed review prompt; importing the module does not call a provider.",
+    "weights.pipeline.list_adapters — read-only adapter listing.",
+    "weights.pipeline.inspect — reads a local checkpoint; optional SHA-256 reads all checkpoint/shard data.",
+    "weights.pipeline.patch — writes a new SafeTensors/GGUF checkpoint output; use a disposable fixture and reviewed digest.",
+    "llama_cpp.pipeline.evaluate — delegates to host external.exec; launches a local process and is privileged."
     ],
     repository_workflows_not_global_actions: [
-      "nflows/retrieval_rag.nflow: pipeline.index_document, delete_document, search_sources, answer.",
-      "nflows/memory_skills_route.nflow: pipeline.reply_with_memory, reply_with_skill, propose_skill, route_request.",
-      "nflows/decision_route.nflow: pipeline.decision_route and its prompt/decision/fallback helpers.",
-      "nflows/critic.nflow: wrapper pipelines pipeline.review and legacy pipeline.si_ai_critic; nflows/weights_inspect.nflow: pipeline.inspect_weights.",
-      "nflows/roles.nflow and nflows/parallel_roles.nflow are example compositions, not additional registered AI actions."
+    "nflows/retrieval_rag.nflow: pipeline.index_document, delete_document, search_sources, answer.",
+    "nflows/memory_skills_route.nflow: pipeline.reply_with_memory, reply_with_skill, propose_skill, route_request.",
+    "nflows/decision_route.nflow: pipeline.decision_route and its prompt/decision/fallback helpers.",
+    "nflows/critic.nflow: wrapper pipelines pipeline.review and legacy pipeline.si_ai_critic; nflows/weights_inspect.nflow: pipeline.inspect_weights.",
+    "nflows/roles.nflow and nflows/parallel_roles.nflow are example compositions, not additional registered AI actions."
     ],
     setup: [
-      "Default prompt calls: set LLM_PROVIDER and LLM_MODEL; optionally LLM_API_KEY, LLM_API_KEY_ENV, and LLM_BASE_URL, or use @require options provider, model, api_key_env, base_url, timeout, max_retries.",
-      "ai.decide: configure decision_provider/decision_model (or LLM_DECISION_PROVIDER/LLM_DECISION_MODEL), and decision key/base URL options or LLM_DECISION_API_KEY_ENV/LLM_DECISION_BASE_URL.",
-      "Retrieval, memory, and skills actions need host-injected Retrieval.Service, Memory.Service, and Skills.Catalog; AI does not create production adapters or credentials for them.",
-      "ai.image.generate requires a host-owned image provider via NewBundleWithProviderBuilders or HostServices.ImageBuilder with NewBundleWithHostServices; the default bundle has no image model adapter.",
-      "ai.prompt, ai.image.generate, ai.team, ai.decide, ai.rag.answer, ai.memory.reply, critic.pipeline.review, and llm.NAME may transmit data and incur provider charges if invoked with a live host provider.",
-      "ai.retrieval.index/delete, ai.skills.draft, ai.weights.patch, and llama_cpp.pipeline.evaluate can write data or run a local process; inspect and authorize before invoking."
+    "Default prompt calls: set LLM_PROVIDER and LLM_MODEL; optionally LLM_API_KEY, LLM_API_KEY_ENV, and LLM_BASE_URL, or use @require options provider, model, api_key_env, base_url, timeout, max_retries.",
+    "ai.decide: configure decision_provider/decision_model (or LLM_DECISION_PROVIDER/LLM_DECISION_MODEL), and decision key/base URL options or LLM_DECISION_API_KEY_ENV/LLM_DECISION_BASE_URL.",
+    "Retrieval, memory, and skills actions need host-injected Retrieval.Service, Memory.Service, and Skills.Catalog; AI does not create production adapters or credentials for them.",
+    "ai.image.generate requires a host-owned image provider via NewBundleWithProviderBuilders or HostServices.ImageBuilder with NewBundleWithHostServices; the default bundle has no image model adapter.",
+    "ai.prompt, ai.image.generate, ai.team, ai.decide, ai.rag.answer, ai.memory.reply, critic.pipeline.review, and llm.NAME may transmit data and incur provider charges if invoked with a live host provider.",
+    "ai.retrieval.index/delete, ai.skills.draft, ai.weights.patch, and llama_cpp.pipeline.evaluate can write data or run a local process; inspect and authorize before invoking."
     ]
   }
 @end

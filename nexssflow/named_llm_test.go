@@ -147,8 +147,8 @@ func TestNamedLLMHandlesUseIndependentKeysThroughNFlow(t *testing.T) {
 			if len(observed.request.Messages) != 2 || observed.request.Messages[1].Role != "user" {
 				t.Fatalf("request %d messages = %+v, want system and user prompts", i+1, observed.request.Messages)
 			}
-			if i == 0 && !strings.Contains(observed.request.Messages[0].Content, "groq analyst using llama-3.3-70b-versatile") {
-				t.Errorf("first system prompt = %q, want the public provider and model references", observed.request.Messages[0].Content)
+			if i == 0 && (!strings.Contains(observed.request.Messages[0].Content, "analyst") || !strings.Contains(observed.request.Messages[0].Content, "main trade-off")) {
+				t.Errorf("first system prompt = %q, want the analyst role and trade-off instruction", observed.request.Messages[0].Content)
 			}
 			for _, part := range wantPromptParts[i] {
 				if !strings.Contains(observed.request.Messages[1].Content, part) {

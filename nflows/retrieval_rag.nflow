@@ -1,17 +1,17 @@
 @description "Typed, namespace-scoped retrieval and grounded RAG actions"
-@nflow_version ">=0.67.1"
+@nflow_version ">=0.127.1"
 @require ../ as ai
 
 @schema RetrievalDocument {
-  namespace string `validate:"required"`
-  id string `validate:"required"`
-  text string `validate:"required"`
+  namespace! string `validate:"min=1"`
+  id! string `validate:"min=1"`
+  text! string `validate:"min=1"`
   metadata map[string]string
 }
 
 @schema RetrievalDeleteRequest {
-  namespace string `validate:"required"`
-  document_id string `validate:"required"`
+  namespace! string `validate:"min=1"`
+  document_id! string `validate:"min=1"`
 }
 
 @schema RetrievalDeleteResponse {
@@ -27,8 +27,8 @@
 }
 
 @schema RetrievalSearchRequest {
-  namespace string `validate:"required"`
-  query string `validate:"required"`
+  namespace! string `validate:"min=1"`
+  query! string `validate:"min=1"`
   top_k int `validate:"gte=0"`
   min_score *float32 `validate:"gte=0,lte=1"`
 }
@@ -47,8 +47,8 @@
 }
 
 @schema RAGAnswerRequest {
-  namespace string `validate:"required"`
-  query string `validate:"required"`
+  namespace! string `validate:"min=1"`
+  query! string `validate:"min=1"`
   top_k int `validate:"gte=0"`
   min_score *float32 `validate:"gte=0,lte=1"`
   provider string
@@ -64,27 +64,19 @@
   model string
 }
 
-@pipeline index_document
-  :request-schema=!RetrievalDocument
-  :response-schema=!RetrievalIndexResult
+@pipeline index_document(request: !RetrievalDocument): !RetrievalIndexResult
   ai.retrieval.index
 @end
 
-@pipeline delete_document
-  :request-schema=!RetrievalDeleteRequest
-  :response-schema=!RetrievalDeleteResponse
+@pipeline delete_document(request: !RetrievalDeleteRequest): !RetrievalDeleteResponse
   ai.retrieval.delete
 @end
 
-@pipeline search_sources
-  :request-schema=!RetrievalSearchRequest
-  :response-schema=!RetrievalSearchResponse
+@pipeline search_sources(request: !RetrievalSearchRequest): !RetrievalSearchResponse
   ai.retrieval.search
 @end
 
-@pipeline answer
-  :request-schema=!RAGAnswerRequest
-  :response-schema=!RAGAnswerResponse
+@pipeline answer(request: !RAGAnswerRequest): !RAGAnswerResponse
   ai.rag.answer
 @end
 

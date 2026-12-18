@@ -28,7 +28,7 @@ The library exports `ai.prompt`, `ai.prompt.schema`, `ai.schemas.get`, `ai.schem
 
 ### Parallel creative image board
 
-[`examples/creative_image_board.nflow`](examples/creative_image_board.nflow) runs three independent `ai.prompt` calls for composition, palette, and lighting, synthesizes their notes into one image prompt, then calls `ai.image.generate`. It demonstrates current Flow `&` parallelism and the typed image action; it does not include GPU discovery, SD.cpp execution, or placement fallback from the attached prototype. Because the example is in `nflows/examples/`, its local checkout requirement is `@require ../../ as ai`; the repository-root Go bundle is under `nexssflow/`. A released remote requirement should use Flow's canonical `TARGET@VERSION` spelling only after that release includes the image action.
+[`examples/creative_image_board.nflow`](examples/creative_image_board.nflow) accepts a typed named request (`request: !CreativeImageBrief`) and uses the schema field name directly as the JSON key. It runs three independent `ai.prompt` calls for composition, palette, and lighting, synthesizes their notes into one image prompt, then calls `ai.image.generate`. It demonstrates Flow v0.127.1 `&` parallelism and the typed image action; it does not include GPU discovery, SD.cpp execution, or placement fallback from the attached prototype. Because the example is in `nflows/examples/`, its local checkout requirement is `@require ../../ as ai`; the repository-root Go bundle is under `nexssflow/`. A released remote requirement should use Flow's canonical `TARGET@VERSION` spelling only after that release includes the image action.
 
 The host must configure an LLM provider for `ai.prompt` and inject an image provider through `HostServices.ImageBuilder` or `NewBundleWithProviderBuilders`. Replace the example's image provider/model identifiers with routes understood by that host. Prefer URL-backed image responses so the workflow passes asset references; the typed provider contract also accepts base64, which can make the returned Flow payload large.
 
@@ -40,7 +40,7 @@ Avoid repeating provider JSON in a prompt request. A pipeline becomes an LLM-cal
 
 ```nflow
 @schema CountArguments {
-  query string `json:"query" validate:"required"`
+  query! string
 }
 @pipeline count_words
   :tool-schema=!CountArguments
@@ -131,7 +131,7 @@ if err != nil {
 
 ## Conversation memory and host-approved skills
 
-The [`memory_skills_route.nflow`](memory_skills_route.nflow) example routes requests among `ai.memory.reply`, `ai.skills.get` plus `ai.prompt`, and `ai.skills.draft`. The NFlow `@symbols` keep route/scope labels finite, same-name projections pass typed fields without repeating source/target names, and the memory error handler uses `input.user_id` to preserve the original routed identity.
+The [`memory_skills_route.nflow`](memory_skills_route.nflow) example uses typed named request signatures while routing among `ai.memory.reply`, `ai.skills.get` plus `ai.prompt`, and `ai.skills.draft`. The NFlow `@symbols` keep route/scope labels finite, and the memory error handler uses `input.user_id` to preserve the original routed identity.
 
 Memory working history always stays scoped to both `user_id` and `conversation_id`. The explicit `memory_scope` field controls only long-term recall/promotion: `conversation` stays in that conversation, while `user` is shared across that user's conversations. Omission preserves the legacy conversation-scoped behavior. The host must set both identity fields from authenticated session state; the long-term adapter must honor `UserID`, with user-scoped calls receiving an empty `ConversationID`.
 

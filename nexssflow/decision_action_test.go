@@ -232,8 +232,7 @@ func TestNFlowOwnsDecisionRoutingGraph(t *testing.T) {
 		questions []TestDecisionQuestion
 		candidates []TestDecisionCandidate
 	}
-	@pipeline decision_route_test
-		:request-schema=!TestDecisionInput
+	@pipeline decision_route_test(request: !TestDecisionInput)
 		ai.decide -> ai.nflow.view as decision_result
 		-> match {
 			decision_result.answers[0].choice == "candidate-a" -> {route: "candidate-a"},

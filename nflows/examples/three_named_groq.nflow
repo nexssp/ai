@@ -1,7 +1,8 @@
 @description "Three named Groq LLM handles talk through an analyst, critic, and synthesizer"
+@nflow_version ">=0.127.1"
 # This example is for trusted workflows only: @llm selects host environment keys and may select endpoints.
 # Shared or untrusted execution requires host-side secret isolation and credential/endpoint allowlisting.
-@require github.com/nexssp/ai v0.7.0 as ai
+@require github.com/nexssp/ai@v0.7.0 as ai
 
 @llm analyst {
     provider: "groq",
@@ -20,33 +21,32 @@
 }
 
 @schema NamedPromptInput {
-    task string `json:"task" validate:"required"`
+    task! string `validate:"min=1"`
 }
 
 @assert result.content != ""
 @assert result.provider == "groq"
 
-@pipeline three_named_groq
-  :request-schema=!NamedPromptInput
+@pipeline three_named_groq(request: !NamedPromptInput)
     {
-        user: .task,
-        system: "You are the " + llm.analyst.provider + " analyst using " + llm.analyst.model + ". Give a concise first answer and state the main trade-off.",
-        max_tokens: 180,
-        temperature: 0.2
+      user: (request.task),
+      system: "You are an analyst. Give a concise first answer and state the main trade-off.",
+      max_tokens: 180,
+      temperature: 0.2
     }
       -> llm.analyst as analysis
     -> {
-        user: "Review the analyst's answer, identify one weakness, and improve it:\n\n" + analysis.Content,
-        system: "You are the critic. Build on the previous answer rather than starting over.",
-        max_tokens: 180,
-        temperature: 0.2
+      user: "Review the analyst's answer, identify one weakness, and improve it:\n\n" + analysis.Content,
+      system: "You are the critic. Build on the previous answer rather than starting over.",
+      max_tokens: 180,
+      temperature: 0.2
     }
       -> llm.critic as critique
     -> {
-        user: "Synthesize the analysis and critique into one balanced final answer.\n\nAnalyst: " + analysis.Content + "\n\nCritic: " + critique.Content,
-        system: "You are the synthesizer. Produce one concise final answer that preserves important caveats.",
-        max_tokens: 180,
-        temperature: 0.2
+      user: "Synthesize the analysis and critique into one balanced final answer.\n\nAnalyst: " + analysis.Content + "\n\nCritic: " + critique.Content,
+      system: "You are the synthesizer. Produce one concise final answer that preserves important caveats.",
+      max_tokens: 180,
+      temperature: 0.2
     }
       -> llm.synthesizer
 @end

@@ -49,8 +49,7 @@ func TestFlowNestedTypedActionConversion(t *testing.T) {
 		attempt_id string
 		decision NestedDecisionDetails
 	}
-	@pipeline read_nested
-		:request-schema=!NestedDecisionInput
+	@pipeline read_nested(request: !NestedDecisionInput)
 		test.read_nested
 	@end
 	pipeline.read_nested`

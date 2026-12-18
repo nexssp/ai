@@ -1,12 +1,12 @@
 @description "Format-aware SafeTensors and GGUF checkpoint inspection and bounded scalar editing"
-@nflow_version ">=0.67.1"
+@nflow_version ">=0.127.1"
 
 @schema WeightModel {
-  model_id string `validate:"required"`
-  format string `validate:"required,oneof=safetensors gguf pytorch"`
+  model_id! string `validate:"min=1"`
+  format! string `validate:"oneof=safetensors gguf pytorch"`
   # Supported formats still require an exact adapter; PyTorch has none.
   adapter string
-  path string `validate:"required"`
+  path! string `validate:"min=1"`
 }
 
 # Model IDs are caller-provided labels; format and adapter selection is explicit.
@@ -19,7 +19,7 @@
 }
 
 @schema WeightEdit {
-  tensor string `validate:"required"`
+  tensor! string `validate:"min=1"`
   index uint64 `validate:"gte=0"`
   delta float64
   expected_value *float64
@@ -27,9 +27,9 @@
 
 @schema WeightPatchRequest {
   model WeightModel
-  output_path string `validate:"required"`
-  source_sha256 string `validate:"required,len=64"`
-  edits []WeightEdit `validate:"required,min=1,max=16384,dive"`
+  output_path! string `validate:"min=1"`
+  source_sha256! string `validate:"len=64"`
+  edits! []WeightEdit `validate:"min=1,max=16384,dive"`
   overwrite bool
 }
 
@@ -41,14 +41,12 @@
 
 # Set include_sha256=true before patching. Hashing reads every file in a sharded
 # SafeTensors bundle, including its index, or the complete single checkpoint.
-@pipeline inspect
-  :request-schema=!WeightInspectRequest
+@pipeline inspect(request: !WeightInspectRequest)
   ai.weights.inspect
 @end
 
 # Patching requires the exact SHA-256 reported by inspect and writes new output.
 # Indexed SafeTensors outputs use a standard index and newly written shard files.
-@pipeline patch
-  :request-schema=!WeightPatchRequest
+@pipeline patch(request: !WeightPatchRequest)
   ai.weights.patch
 @end
