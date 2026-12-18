@@ -6,6 +6,7 @@ import (
 
 	"github.com/nexssp/kernel/xerr"
 
+	"github.com/nexssp/ai/engine/image"
 	"github.com/nexssp/ai/engine/llm"
 )
 
@@ -36,13 +37,21 @@ func errorContext(message string, err error) error {
 
 // requireProvider catches both nil interfaces and typed nil implementations.
 func requireProvider(provider llm.Provider) error {
-	if provider == nil {
-		return xerr.Internal("ai: provider builder returned a nil provider")
-	}
+	return requireNonNilProvider(provider, "provider")
+}
+
+func requireImageProvider(provider image.Provider) error {
+	return requireNonNilProvider(provider, "image provider")
+}
+
+func requireNonNilProvider(provider any, label string) error {
 	value := reflect.ValueOf(provider)
+	if !value.IsValid() {
+		return xerr.Internal("ai: " + label + " builder returned a nil " + label)
+	}
 	kind := value.Kind()
 	if (kind == reflect.Chan || kind == reflect.Func || kind == reflect.Interface || kind == reflect.Map || kind == reflect.Pointer || kind == reflect.Slice || kind == reflect.UnsafePointer) && value.IsNil() {
-		return xerr.Internal("ai: provider builder returned a nil provider")
+		return xerr.Internal("ai: " + label + " builder returned a nil " + label)
 	}
 	return nil
 }

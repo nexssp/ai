@@ -49,6 +49,7 @@
   {
     bundle_actions: [
       "ai.prompt — flowPromptRequest -> PromptResult; provider completion/stream; requires provider/model configuration.",
+      "ai.image.generate — {provider?, model?, base_url?, prompt} -> {provider, model?, images}; requires a host-injected image provider builder.",
       "ai.team — TeamRequest -> TeamResult; sequential role completions; requires provider/model for each turn.",
       "ai.decide — DecisionActionRequest -> DecisionActionResult; requires a decision-capable provider and dedicated decision model.",
       "ai.cost.estimate — CostEstimateRequest -> CostEstimateResult; exact registered rate card; local estimate only, no reservation or billing.",
@@ -101,7 +102,8 @@
       "Default prompt calls: set LLM_PROVIDER and LLM_MODEL; optionally LLM_API_KEY, LLM_API_KEY_ENV, and LLM_BASE_URL, or use @require options provider, model, api_key_env, base_url, timeout, max_retries.",
       "ai.decide: configure decision_provider/decision_model (or LLM_DECISION_PROVIDER/LLM_DECISION_MODEL), and decision key/base URL options or LLM_DECISION_API_KEY_ENV/LLM_DECISION_BASE_URL.",
       "Retrieval, memory, and skills actions need host-injected Retrieval.Service, Memory.Service, and Skills.Catalog; AI does not create production adapters or credentials for them.",
-      "ai.prompt, ai.team, ai.decide, ai.rag.answer, ai.memory.reply, critic.pipeline.review, and llm.NAME may transmit data and incur provider charges if invoked.",
+      "ai.image.generate requires a host-owned image provider via NewBundleWithProviderBuilders or HostServices.ImageBuilder with NewBundleWithHostServices; the default bundle has no image model adapter.",
+      "ai.prompt, ai.image.generate, ai.team, ai.decide, ai.rag.answer, ai.memory.reply, critic.pipeline.review, and llm.NAME may transmit data and incur provider charges if invoked with a live host provider.",
       "ai.retrieval.index/delete, ai.skills.draft, ai.weights.patch, and llama_cpp.pipeline.evaluate can write data or run a local process; inspect and authorize before invoking."
     ]
   }
@@ -111,6 +113,7 @@ pipeline.catalog_public_commands
 
 # Invocation shapes (kept commented so this file's default entrypoint stays inert):
 # { user: "<prompt>", model: "<approved-model>" } -> ai.prompt
+# { provider: "<host-provider-id>", model: "<approved-image-model>", prompt: "<image prompt>" } -> ai.image.generate
 # { goal: "<goal>", agents: [{name: "analyst", role: "Analyst", instructions: "<instructions>"}, {name: "reviewer", role: "Reviewer", instructions: "<instructions>"}] } -> ai.team
 # { attempt_id: "<id>", max_output_tokens: 128, state: {task: "<task>"}, questions: [{id: "choice", type: "single_choice", instructions: "Choose one option.", criteria: [{id: "safe", description: "Prefer the safe option."}]}] } -> ai.decide
 # { attempt_id: "<id>", model: "<model>", rate_card_id: "<registered-card>", expected_currency: "USD", prompt_tokens: 100, completion_tokens: 20 } -> ai.cost.estimate

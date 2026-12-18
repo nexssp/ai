@@ -55,11 +55,13 @@ type GlobalOptions struct {
 }
 
 // HostServices contains host-owned runtime integrations exposed to NFlow.
-// Skills are read from a host-approved directory; generated drafts remain inert.
+// ImageBuilder selects image-generation providers. Skills are read from a
+// host-approved directory; generated drafts remain inert.
 type HostServices struct {
-	Retrieval *retrieval.Service
-	Memory    *memory.Service
-	Skills    *skills.Catalog
+	Retrieval    *retrieval.Service
+	Memory       *memory.Service
+	Skills       *skills.Catalog
+	ImageBuilder ImageProviderBuilder
 }
 
 // LLMDecl contains the per-call values accepted by ai.prompt.
@@ -80,10 +82,12 @@ type DecisionDecl struct {
 func Bundle(raw map[string]string) compiler.Bundle {
 	global, err := options(raw)
 	builder := providerBuilder(buildProvider)
+	services := HostServices{}
 	if err != nil {
 		builder = func(GlobalOptions, LLMDecl) (llm.Provider, error) { return nil, err }
+		services.ImageBuilder = failedImageProviderBuilder(err)
 	}
-	return bundleWithBuilder(global, builder)
+	return bundleWithHostServices(global, builder, services)
 }
 
 // NewBundleWithProviderBuilder creates an AI Flow bundle whose prompt, team,
@@ -95,6 +99,19 @@ func NewBundleWithProviderBuilder(global GlobalOptions, builder ProviderBuilder)
 		return compiler.Bundle{}, xerr.Validation("ai: provider builder is required")
 	}
 	return bundleWithBuilder(global, builder), nil
+}
+
+// NewBundleWithProviderBuilders creates a Flow bundle with host-supplied text
+// and image provider builders. It is the extension point for image providers;
+// this module does not select or construct a vendor image model itself.
+func NewBundleWithProviderBuilders(global GlobalOptions, builder ProviderBuilder, imageBuilder ImageProviderBuilder) (compiler.Bundle, error) {
+	if builder == nil {
+		return compiler.Bundle{}, xerr.Validation("ai: provider builder is required")
+	}
+	if imageBuilder == nil {
+		return compiler.Bundle{}, xerr.Validation("ai: image provider builder is required")
+	}
+	return NewBundleWithHostServices(global, builder, HostServices{ImageBuilder: imageBuilder})
 }
 
 // NewBundleWithServices creates a Flow bundle with an injected retrieval
@@ -111,9 +128,9 @@ func NewBundleWithServices(global GlobalOptions, builder ProviderBuilder, servic
 	return bundleWithHostServices(global, builder, HostServices{Retrieval: service}), nil
 }
 
-// NewBundleWithHostServices creates a Flow bundle with host-owned retrieval,
-// conversation-memory, and approved-skills integrations. Only the provider
-// builder is required; actions for services not supplied fail closed at runtime.
+// NewBundleWithHostServices creates a Flow bundle with host-owned runtime
+// integrations. Only the text provider builder is required; image generation
+// is enabled when HostServices.ImageBuilder is supplied.
 func NewBundleWithHostServices(global GlobalOptions, builder ProviderBuilder, services HostServices) (compiler.Bundle, error) {
 	if builder == nil {
 		return compiler.Bundle{}, xerr.Validation("ai: provider builder is required")
@@ -171,8 +188,13 @@ func bundleWithHostServices(global GlobalOptions, builder providerBuilder, servi
 }
 
 func bundleWithBuilderAndServices(global GlobalOptions, builder providerBuilder, decisions decisionProviderBuilder, services HostServices) compiler.Bundle {
+	imageBuilder := services.ImageBuilder
+	if imageBuilder == nil {
+		imageBuilder = unavailableImageProviderBuilder
+	}
 	actions := []action.AnyAction{
 		newPromptActionWith(global, builder),
+		newImageGenerationAction(global, imageBuilder),
 		newTeamActionWith(global, builder),
 		newDecisionActionWith(global, decisions),
 		newCostEstimateAction(),

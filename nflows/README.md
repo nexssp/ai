@@ -18,7 +18,13 @@ Set `LLM_PROVIDER` to any provider supported by `engine/llm`, and provide `LLM_M
 
 ## Typed actions
 
-The library exports `ai.prompt`, `ai.prompt.schema`, `ai.schemas.get`, `ai.schemas.list`, `ai.tool_specs`, `ai.tool_specs.list`, `ai.team`, `ai.decide`, `ai.cost.estimate`, and the bounded `ai.weights.adapters`, `ai.weights.inspect`, and `ai.weights.patch` actions. Each action has a typed contract. `ai.prompt` returns content, model/provider, token counts, usage, and explicitly carried IDs/context; it does not merge arbitrary Flow state fields. `ai.team` executes two or more declared role turns sequentially and returns typed role outputs and per-turn usage.
+The library exports `ai.prompt`, `ai.prompt.schema`, `ai.schemas.get`, `ai.schemas.list`, `ai.tool_specs`, `ai.tool_specs.list`, `ai.team`, `ai.decide`, `ai.cost.estimate`, `ai.image.generate`, and the bounded `ai.weights.adapters`, `ai.weights.inspect`, and `ai.weights.patch` actions. Each action has a typed contract. `ai.prompt` returns content, model/provider, token counts, usage, and explicitly carried IDs/context; it does not merge arbitrary Flow state fields. `ai.team` executes two or more declared role turns sequentially and returns typed role outputs and per-turn usage.
+
+`ai.image.generate` uses the provider-neutral `engine/image` contract and requires the host to inject an `ImageProviderBuilder` through `HostServices.ImageBuilder` or `NewBundleWithProviderBuilders`; the core does not select a vendor SDK. Per-call `provider`, `model`, and `base_url` fields let the host builder route requests. A missing model falls back to the bundle's `GlobalOptions.DefaultModel`, and an omitted base URL falls back to its configured default.
+
+```nflow
+{ provider: "image-provider", model: "image-model", prompt: "A red bicycle by a lake" } -> ai.image.generate
+```
 
 ## Function tools from NFlow metadata
 

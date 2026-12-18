@@ -78,11 +78,12 @@ It serves `POST /v1/chat/completions` and returns one configured reply per reque
 
 | Package | What it provides |
 | --- | --- |
+| [`engine/image`](engine/image) | Modality-specific image generation provider interface and request/response types. |
 | [`engine/llm`](engine/llm) | Provider interfaces and implementations, chat and streaming requests, model discovery, provider chains and routing helpers, structured decision DTOs, and externally configured cost estimates. |
 | [`gateway`](gateway) | An application-composable provider gateway with per-request route selection, pre-dispatch gates, and content-free outcome hooks. |
 | [`retrieval`](retrieval) | Namespace-scoped vector indexing/search and source-grounded RAG over an injected embedder and vector-index adapter. See the [retrieval guide](retrieval/README.md). |
 | [`weights`](weights) | Workspace-confined inspection and checksum-bound scalar edits for single or indexed sharded SafeTensors and one GGUF file; no model-family validation, inference, WSP proposals, or evaluation. PyTorch pickle checkpoints are rejected. See the [weights guide](weights/README.md). |
-| [`nexssflow`](nexssflow) | A Nexss Flow v0.67.1+ bundle named `ai` with typed prompt/team/decision/cost/retrieval/RAG/weights, memory, and skills actions; host services are injected by the application. See the [NFlow guide](nflows/README.md). |
+| [`nexssflow`](nexssflow) | A Nexss Flow v0.67.1+ bundle named `ai` with typed prompt/image/team/decision/cost/retrieval/RAG/weights, memory, and skills actions; provider and host services can be injected by the application. See the [NFlow guide](nflows/README.md). |
 | [`memory`](memory) | A host-side hybrid conversation-memory service with bounded Redis working history and application-supplied long-term memory and LLM adapters. Long-term `memory_scope` is explicit (`conversation` or `user`). See the [memory guide](memory/README.md). |
 | [`skills`](skills) | A bounded host-approved Markdown catalog plus validated, inert JSON drafts that require separate host review and activation. See the [skills guide](skills/README.md). |
 | [`extensions/ai_assist`](extensions/ai_assist) | An experimental placeholder bundle. Its asynchronous error-analysis hook is currently a TODO; it does not provide working model analysis yet. |
@@ -95,6 +96,10 @@ It serves `POST /v1/chat/completions` and returns one configured reply per reque
 - **Provider-specific APIs:** `anthropic` / `claude`, `gemini` / `google`, and `ollama` / `ollama_cloud`.
 
 Presets contain endpoints and credential environment names only. Model IDs are supplied by the caller or provider configuration, or fetched from a live provider catalog. If discovery is unavailable, the library returns an error rather than inventing a fallback model. `openai-compatible` has no preset endpoint or vendor-specific credential name: supply `BaseURL` and `APIKey` yourself. Named drivers can use their documented credential environment variables; Ollama can be used locally without an API key. Override preset endpoints with `llm.Config.BaseURL` and consult the selected service for model names and API compatibility.
+
+### Image generation provider boundary
+
+The [`engine/image`](engine/image) package defines a small `Provider.Generate` contract with a model and prompt, returning images as URLs or base64 data. The Flow action `ai.image.generate` accepts optional `provider`, `model`, and `base_url` selections plus a required `prompt`. A host supplies the implementation through `nexssflow.NewBundleWithProviderBuilders` or `HostServices.ImageBuilder` with `nexssflow.NewBundleWithHostServices`; the regular bundle exposes the action but reports a configuration error until an image provider builder is injected. This increment includes no vendor image adapter or live model call.
 
 ### Decision-capable models and providers
 
@@ -143,6 +148,8 @@ To route across several configured providers/models, inject the existing [`gatew
 ### Typed Flow actions
 
 Each action has a Go request struct and a typed result. `ai.prompt` accepts a non-empty `user`, optional `system`, provider/model/base URL, token and sampling settings, JSON mode, reasoning effort, candidate and attempt IDs, an explicit nested `context`, and optional exact `rate_card_id`/`expected_currency` attribution with caller token estimates. When pricing metadata is supplied, it must match the configured card for the explicit model before provider dispatch. Its `PromptResult` echoes candidate/attempt and pricing identity and reports actual provider usage. Accounting fields are host metadata and are not sent in provider wire payloads. It does **not** merge arbitrary input keys into the result; carry information needed later in the named `context` field.
+
+`ai.image.generate` sends the prompt and selected model to the host-injected image provider and returns the provider name, model, and images. Provider, model, and base URL are explicit routing inputs; the image provider builder owns route selection. Image responses must contain at least one image, represented by a URL or base64 data.
 
 Set `stream: true` on `ai.prompt` for text-only generation. The action emits each provider chunk as an `llm.EventTokenDelta` to a sink attached with `llm.WithStreamSink(ctx, sink)` and still returns the accumulated text in `PromptResult.Content`. Streaming requests cannot include tools or `output_schema`; structured tool selection remains a normal completion. The current `Provider.Stream` contract does not include final usage, so streamed results set `usage_available: false` and leave token usage and cost unknown rather than reporting a zero-cost completion.
 

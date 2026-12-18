@@ -86,14 +86,25 @@ func TestOptionsRejectUnknownRequireOption(t *testing.T) {
 	}
 }
 
-func TestBundleInvalidTimeoutReachesBothActions(t *testing.T) {
+func TestBundleInvalidTimeoutReachesActionsByName(t *testing.T) {
 	bundle := Bundle(map[string]string{"timeout": "bad"})
+	findAction := func(name string) action.AnyAction {
+		t.Helper()
+		for _, candidate := range bundle.Libraries[0].Actions {
+			if candidate.Describe().Name == name {
+				return candidate
+			}
+		}
+		t.Fatalf("action %q not found", name)
+		return nil
+	}
 	requests := []struct {
 		act action.AnyAction
 		req any
 	}{
-		{act: bundle.Libraries[0].Actions[0], req: PromptRequest{User: "hello"}},
-		{act: bundle.Libraries[0].Actions[1], req: TeamRequest{Goal: "hello", Agents: testAgents()}},
+		{act: findAction("ai.prompt"), req: PromptRequest{User: "hello"}},
+		{act: findAction("ai.team"), req: TeamRequest{Goal: "hello", Agents: testAgents()}},
+		{act: findAction("ai.image.generate"), req: ImageGenerationRequest{Prompt: "hello"}},
 	}
 	for _, tc := range requests {
 		_, err := tc.act.DoAny(context.Background(), tc.req)
@@ -294,13 +305,14 @@ func TestAllTypedKindsSurviveBuilderAndCompletion(t *testing.T) {
 	}
 }
 
-func TestRunnerOnErrorSeesBundleTimeoutValidationForBothActions(t *testing.T) {
+func TestRunnerOnErrorSeesBundleTimeoutValidationForActions(t *testing.T) {
 	cases := []struct {
 		name   string
 		source string
 	}{
 		{"ai.prompt", `ai.prompt(user: "hello") ? on_error { xerr.KindValidation -> { handled: true, kind: "Validation" }, else -> error.reraise }`},
 		{"ai.team", `ai.team(goal: "hello", agents: [{name: "planner", role: "planner", instructions: "plan"}, {name: "reviewer", role: "reviewer", instructions: "review"}]) ? on_error { xerr.KindValidation -> { handled: true, kind: "Validation" }, else -> error.reraise }`},
+		{"ai.image.generate", `ai.image.generate(prompt: "hello") ? on_error { xerr.KindValidation -> { handled: true, kind: "Validation" }, else -> error.reraise }`},
 	}
 	cfg, err := runner.BuildConfig(append(native.Bundles(), Bundle(map[string]string{"timeout": "bad"})))
 	if err != nil {

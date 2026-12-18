@@ -78,11 +78,8 @@ func buildDecisionProvider(global GlobalOptions, decl DecisionDecl) (llm.Decisio
 }
 
 func providerConfig(global GlobalOptions, providerName, model, baseURL, apiKeyEnv string) (llm.Config, error) {
-	if baseURL != "" {
-		parsed, err := url.Parse(baseURL)
-		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
-			return llm.Config{}, xerr.Validation("ai: base_url must be an absolute HTTP(S) URL")
-		}
+	if !isValidBaseURL(baseURL) {
+		return llm.Config{}, xerr.Validation("ai: base_url must be an absolute HTTP(S) URL")
 	}
 	if global.Timeout < 0 {
 		return llm.Config{}, xerr.Validation("ai: timeout must be positive")
@@ -99,4 +96,12 @@ func providerConfig(global GlobalOptions, providerName, model, baseURL, apiKeyEn
 		Timeout:      global.Timeout,
 		MaxRetries:   global.MaxRetries,
 	}, nil
+}
+
+func isValidBaseURL(baseURL string) bool {
+	if baseURL == "" {
+		return true
+	}
+	parsed, err := url.Parse(baseURL)
+	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Hostname() != ""
 }
