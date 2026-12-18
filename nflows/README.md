@@ -1,6 +1,6 @@
 # ai as a reusable NFlow package
 
-`nexssflow` keeps provider protocols, HTTP requests, credentials, timeouts, and normalized errors in Go, while NFlow defines orchestration, routing graphs, and reusable workflow logic. This checkout uses Flow `v0.127.1`; the `nflow` runtime/CLI is installed separately from the Go module.
+`nexssflow` keeps provider protocols, HTTP requests, credentials, timeouts, and normalized errors in Go, while NFlow defines orchestration, routing graphs, and reusable workflow logic. This checkout uses Flow `v0.127.2`; the `nflow` runtime/CLI is installed separately from the Go module.
 
 ## Load the package
 
@@ -28,9 +28,13 @@ The library exports `ai.prompt`, `ai.prompt.schema`, `ai.schemas.get`, `ai.schem
 
 ### Parallel creative image board
 
-[`examples/creative_image_board.nflow`](examples/creative_image_board.nflow) accepts a typed named request (`request: !CreativeImageBrief`) and uses the schema field name directly as the JSON key. It runs three independent `ai.prompt` calls for composition, palette, and lighting, synthesizes their notes into one image prompt, then calls `ai.image.generate`. It demonstrates Flow v0.127.1 `&` parallelism and the typed image action; it does not include GPU discovery, SD.cpp execution, or placement fallback from the attached prototype. Because the example is in `nflows/examples/`, its local checkout requirement is `@require ../../ as ai`; the repository-root Go bundle is under `nexssflow/`. A released remote requirement should use Flow's canonical `TARGET@VERSION` spelling only after that release includes the image action.
+[`examples/creative_image_board.nflow`](examples/creative_image_board.nflow) accepts a typed named request (`request: !CreativeImageBrief`) and uses the schema field name directly as the JSON key. It runs three independent `ai.prompt` calls for composition, palette, and lighting, synthesizes their notes into one image prompt, then calls `ai.image.generate`. It demonstrates Flow v0.127.2 `&` parallelism and the typed image action; it does not include GPU discovery or placement fallback from the attached prototype. The separate [`examples/sd_turbo_image.nflow`](examples/sd_turbo_image.nflow) demonstrates stable-diffusion.cpp's native async generation API, recipe selection, model-file IDs, and job polling. Because the examples are in `nflows/examples/`, their local checkout requirement is `@require ../../ as ai`; the repository-root Go bundle is under `nexssflow/`. A released remote requirement should use Flow's canonical `TARGET@VERSION` spelling only after that release includes the image action.
 
 The host must configure an LLM provider for `ai.prompt` and inject an image provider through `HostServices.ImageBuilder` or `NewBundleWithProviderBuilders`. Replace the example's image provider/model identifiers with routes understood by that host. Prefer URL-backed image responses so the workflow passes asset references; the typed provider contract also accepts base64, which can make the returned Flow payload large.
+
+### SD-Turbo model selection through stable-diffusion.cpp
+
+[`examples/sd_turbo_image.nflow`](examples/sd_turbo_image.nflow) accepts an opaque `model_file_id` from the current server's `GET /sdcpp/v1/model-files` catalog and sends it with the `sd-turbo` recipe to `ai.image.generate`. The adapter submits `POST /sdcpp/v1/img_gen`, polls the returned job, and returns its image data. Model Manager can own the chosen download root and file transfer; the application host must expose that root to `sd-server`, ensure the checkpoint is visible in the `model` slot, and pass the server-issued file ID. AI does not install/start sd-server or infer runtime readiness from a completed download.
 
 ## Function tools from NFlow metadata
 
@@ -127,7 +131,7 @@ if err != nil {
 }
 ```
 
-[`retrieval_rag.nflow`](retrieval_rag.nflow) contains strict, snake_case `@schema` contracts and reusable pipelines for indexing, deletion, search, and answering. Its root pipeline runs `answer`; the integration test executes each pipeline through Flow `v0.127.1` using an in-memory index and fake embedder/provider. A host must inject the retrieval service before running the example. `MemoryIndex` is only for tests and local demonstrations; production persistence should use a host-selected adapter.
+[`retrieval_rag.nflow`](retrieval_rag.nflow) contains strict, snake_case `@schema` contracts and reusable pipelines for indexing, deletion, search, and answering. Its root pipeline runs `answer`; the integration test executes each pipeline through Flow `v0.127.2` using an in-memory index and fake embedder/provider. A host must inject the retrieval service before running the example. `MemoryIndex` is only for tests and local demonstrations; production persistence should use a host-selected adapter.
 
 ## Conversation memory and host-approved skills
 

@@ -1,5 +1,5 @@
 @description "Call a locally served Qwen3.5-4B model through the configurable OpenAI-compatible provider"
-@nflow_version ">=0.127.1"
+@nflow_version ">=0.127.2"
 # Model: Qwen/Qwen3.5-4B
 # Immutable Hugging Face revision: 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
 # Model card: https://huggingface.co/Qwen/Qwen3.5-4B

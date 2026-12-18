@@ -2,11 +2,19 @@ package image
 
 import "context"
 
+// ModelSelection identifies a model recipe and its selected component files.
+// File values are opaque IDs supplied by the target image runtime.
+type ModelSelection struct {
+	Recipe string            `json:"recipe"`
+	Models map[string]string `json:"models,omitempty"`
+}
+
 // Request describes one image generation call. Provider selection belongs to
 // the host or adapter that constructs the Provider.
 type Request struct {
-	Model  string `json:"model,omitempty"`
-	Prompt string `json:"prompt"`
+	Model          string          `json:"model,omitempty"`
+	Prompt         string          `json:"prompt"`
+	ModelSelection *ModelSelection `json:"model_selection,omitempty"`
 }
 
 // Image is one provider-generated image, represented as either a URL or

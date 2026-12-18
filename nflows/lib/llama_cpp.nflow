@@ -1,5 +1,5 @@
 @description "Run one local llama.cpp CLI generation through Flow's native external.exec action"
-@nflow_version ">=0.127.1"
+@nflow_version ">=0.127.2"
 @schema LlamaCppEvaluationRequest {
   llama_cli_path! string `validate:"min=1"`
   model_path! string `validate:"min=1"`

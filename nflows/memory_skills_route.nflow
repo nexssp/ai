@@ -1,5 +1,5 @@
 @description "Route a request to conversation/user memory, a host-approved skill, or an inert skill draft"
-@nflow_version ">=0.127.1"
+@nflow_version ">=0.127.2"
 @require ../ as ai {
   timeout: "30s"
 }

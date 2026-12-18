@@ -1,5 +1,5 @@
 @description "Decision-router with explicit decision and candidate preflights, typed prompt attempts, and transient-only fallback"
-@nflow_version ">=0.127.1"
+@nflow_version ">=0.127.2"
 @require ../ as ai {
   api_key_env: "AI_PROVIDER_API_KEY"
   decision_api_key_env: "AI_DECISION_API_KEY"

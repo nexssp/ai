@@ -1,5 +1,5 @@
 @description "Compare baseline and candidate GGUF generations with local llama.cpp; review outputs manually"
-@nflow_version ">=0.127.1"
+@nflow_version ">=0.127.2"
 @require ../../../ as ai
 @include ai:nflows/lib/llama_cpp.nflow AS llama_cpp
 @schema LlamaCppCompareRequest {

@@ -1,5 +1,5 @@
 @description "Format-aware SafeTensors and GGUF checkpoint inspection and bounded scalar editing"
-@nflow_version ">=0.127.1"
+@nflow_version ">=0.127.2"
 
 @schema WeightModel {
   model_id! string `validate:"min=1"`

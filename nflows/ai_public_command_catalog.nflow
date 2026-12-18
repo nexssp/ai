@@ -1,5 +1,5 @@
 @description "Inert catalog of the public NFlow surface supplied by nexssp/ai"
-@nflow_version ">=0.127.1"
+@nflow_version ">=0.127.2"
 
 # This catalog file defines a static listing pipeline; it does not call a model,
 # retrieval service, store, local process, or file-writing action.

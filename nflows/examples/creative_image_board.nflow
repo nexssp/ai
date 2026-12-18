@@ -1,5 +1,5 @@
 @description "Turn a creative brief into an image through parallel art direction"
-@nflow_version ">=0.127.1"
+@nflow_version ">=0.127.2"
 # Local checkout example: this path resolves to the repository root, whose
 # Go bundle lives in nexssflow/. For a published release, use its versioned
 # module requirement after that release includes ai.image.generate.

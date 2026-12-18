@@ -1,0 +1,28 @@
+@description "Generate an SD-Turbo image through stable-diffusion.cpp's native model-selection API"
+@nflow_version ">=0.127.2"
+# Local checkout requirement resolves the repository root, whose Go bundle is in nexssflow/.
+@require ../../ as ai
+# The host starts sd-server with the selected model root and passes a file ID from
+# GET /sdcpp/v1/model-files. AI does not own downloads, file placement, or process lifecycle.
+
+@schema SDTurboImageRequest {
+    prompt! string `validate:"min=1"`
+    base_url! string `validate:"min=1"`
+    model_file_id! string `validate:"min=1"`
+}
+
+@pipeline sd_turbo_image(request: !SDTurboImageRequest)
+    {
+      provider: "stable-diffusion.cpp",
+      model: "stabilityai/sd-turbo",
+      base_url: request.base_url,
+      prompt: request.prompt,
+      model_selection: {
+        recipe: "sd-turbo",
+        models: {model: request.model_file_id}
+      }
+    }
+      -> ai.image.generate
+@end
+
+pipeline.sd_turbo_image

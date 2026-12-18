@@ -1,4 +1,4 @@
-// Package nexssflow exposes reusable AI actions to Flow v0.127.1 and newer.
+// Package nexssflow exposes reusable AI actions to Flow v0.127.2 and newer.
 package nexssflow
 
 import (
@@ -78,7 +78,7 @@ type DecisionDecl struct {
 	BaseURL  string
 }
 
-// Bundle exposes AI actions as a Flow v0.127.1 library using canonical names.
+// Bundle exposes AI actions as a Flow v0.127.2 library using canonical names.
 func Bundle(raw map[string]string) compiler.Bundle {
 	global, err := options(raw)
 	builder := providerBuilder(buildProvider)

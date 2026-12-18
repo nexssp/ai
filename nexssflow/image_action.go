@@ -23,10 +23,11 @@ type ImageDecl struct {
 
 // ImageGenerationRequest is the typed input to ai.image.generate.
 type ImageGenerationRequest struct {
-	Provider string `json:"provider,omitempty"`
-	Model    string `json:"model,omitempty"`
-	BaseURL  string `json:"base_url,omitempty"`
-	Prompt   string `json:"prompt"`
+	Provider       string                `json:"provider,omitempty"`
+	Model          string                `json:"model,omitempty"`
+	BaseURL        string                `json:"base_url,omitempty"`
+	Prompt         string                `json:"prompt"`
+	ModelSelection *image.ModelSelection `json:"model_selection,omitempty"`
 }
 
 // ImageGenerationResult identifies the selected provider and returns its images.
@@ -40,6 +41,9 @@ func newImageGenerationAction(global GlobalOptions, build ImageProviderBuilder) 
 	return action.New[ImageGenerationRequest, ImageGenerationResult]("ai.image.generate", func(ctx context.Context, request ImageGenerationRequest) (ImageGenerationResult, error) {
 		if strings.TrimSpace(request.Prompt) == "" {
 			return ImageGenerationResult{}, xerr.Validation("ai.image.generate: prompt is required")
+		}
+		if request.ModelSelection != nil && strings.TrimSpace(request.ModelSelection.Recipe) == "" {
+			return ImageGenerationResult{}, xerr.Validation("ai.image.generate: model_selection.recipe is required")
 		}
 		if build == nil {
 			return ImageGenerationResult{}, xerr.Internal("ai.image.generate: image provider builder is unavailable")
@@ -62,7 +66,11 @@ func newImageGenerationAction(global GlobalOptions, build ImageProviderBuilder) 
 			return ImageGenerationResult{}, providerErr
 		}
 
-		response, err := provider.Generate(ctx, image.Request{Model: model, Prompt: request.Prompt})
+		response, err := provider.Generate(ctx, image.Request{
+			Model:          model,
+			Prompt:         request.Prompt,
+			ModelSelection: request.ModelSelection,
+		})
 		if err != nil {
 			return ImageGenerationResult{}, errorContext("ai.image.generate: provider "+provider.Name()+" failed", completionError(err))
 		}
