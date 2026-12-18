@@ -4,8 +4,8 @@ go 1.27.5
 
 require (
 	github.com/alicebob/miniredis/v2 v2.40.0
-	github.com/nexssp/cost v0.9.3
-	github.com/nexssp/flow v0.126.0
+	github.com/nexssp/cost v0.9.4
+	github.com/nexssp/flow v0.127.1
 	github.com/nexssp/kernel v1.1.1
 	github.com/nexssp/transport v0.26.0
 	github.com/redis/go-redis/v9 v9.24.1
@@ -20,10 +20,10 @@ require (
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect
-	github.com/nexssp/validation v0.7.0 // indirect
+	github.com/nexssp/validation v0.7.2 // indirect
 	github.com/yuin/gopher-lua v1.1.2 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
