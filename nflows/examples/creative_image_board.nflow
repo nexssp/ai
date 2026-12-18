@@ -1,0 +1,52 @@
+@description "Turn a creative brief into an image through parallel art direction"
+@nflow_version ">=0.127.1"
+# Local checkout example: this path resolves to the repository root, whose
+# Go bundle lives in nexssflow/. For a published release, use its versioned
+# module requirement after that release includes ai.image.generate.
+@require ../../ as ai
+# Use URL-backed image results when possible so the workflow carries asset
+# references rather than large base64 image payloads.
+@schema CreativeImageBrief {
+    brief string `json:"brief" validate:"required"`
+}
+@pipeline creative_image_board
+  :request-schema=!CreativeImageBrief
+    (
+        ai.prompt(
+          system: "ROLE: COMPOSITION DIRECTOR. Turn the creative brief into concrete subject, framing, and scene details. Preserve the brief's central idea.",
+          user: "Creative brief:\n" + .brief,
+          max_tokens: 180,
+          temperature: 0.3
+        )
+        &
+        ai.prompt(
+          system: "ROLE: COLOR DESIGNER. Recommend a distinctive, coherent palette and material cues for the creative brief. Preserve the brief's central idea.",
+          user: "Creative brief:\n" + .brief,
+          max_tokens: 160,
+          temperature: 0.3
+        )
+        &
+        ai.prompt(
+          system: "ROLE: LIGHTING DIRECTOR. Specify lighting, atmosphere, and camera treatment for the creative brief. Preserve the brief's central idea.",
+          user: "Creative brief:\n" + .brief,
+          max_tokens: 160,
+          temperature: 0.3
+        )
+    )
+      -> {
+        system: "ROLE: LEAD ART DIRECTOR. Synthesize the three independent notes into one vivid, production-ready image prompt. Keep the original concept intact; return only the final image prompt.",
+        user: "Composition notes:\n" + string(.['ai.prompt#1'].content) +
+        "\n\nPalette notes:\n" + string(.['ai.prompt#2'].content) +
+        "\n\nLighting notes:\n" + string(.['ai.prompt#3'].content),
+        max_tokens: 320,
+        temperature: 0.3
+      }
+      -> ai.prompt as art_direction
+    -> {
+      provider: "your-image-provider",
+      model: "your-image-model",
+      prompt: art_direction.Content
+    }
+    -> ai.image.generate
+@end
+pipeline.creative_image_board

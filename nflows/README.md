@@ -1,6 +1,6 @@
 # ai as a reusable NFlow package
 
-`nexssflow` keeps provider protocols, HTTP requests, credentials, timeouts, and normalized errors in Go, while NFlow defines orchestration, routing graphs, and reusable workflow logic. This checkout uses Flow `v0.94.2`; the `nflow` runtime/CLI is installed separately from the Go module.
+`nexssflow` keeps provider protocols, HTTP requests, credentials, timeouts, and normalized errors in Go, while NFlow defines orchestration, routing graphs, and reusable workflow logic. This checkout uses Flow `v0.127.1`; the `nflow` runtime/CLI is installed separately from the Go module.
 
 ## Load the package
 
@@ -25,6 +25,12 @@ The library exports `ai.prompt`, `ai.prompt.schema`, `ai.schemas.get`, `ai.schem
 ```nflow
 { provider: "image-provider", model: "image-model", prompt: "A red bicycle by a lake" } -> ai.image.generate
 ```
+
+### Parallel creative image board
+
+[`examples/creative_image_board.nflow`](examples/creative_image_board.nflow) runs three independent `ai.prompt` calls for composition, palette, and lighting, synthesizes their notes into one image prompt, then calls `ai.image.generate`. It demonstrates current Flow `&` parallelism and the typed image action; it does not include GPU discovery, SD.cpp execution, or placement fallback from the attached prototype. Because the example is in `nflows/examples/`, its local checkout requirement is `@require ../../ as ai`; the repository-root Go bundle is under `nexssflow/`. A released remote requirement should use Flow's canonical `TARGET@VERSION` spelling only after that release includes the image action.
+
+The host must configure an LLM provider for `ai.prompt` and inject an image provider through `HostServices.ImageBuilder` or `NewBundleWithProviderBuilders`. Replace the example's image provider/model identifiers with routes understood by that host. Prefer URL-backed image responses so the workflow passes asset references; the typed provider contract also accepts base64, which can make the returned Flow payload large.
 
 ## Function tools from NFlow metadata
 
@@ -121,7 +127,7 @@ if err != nil {
 }
 ```
 
-[`retrieval_rag.nflow`](retrieval_rag.nflow) contains strict, snake_case `@schema` contracts and reusable pipelines for indexing, deletion, search, and answering. Its root pipeline runs `answer`; the integration test executes each pipeline through Flow `v0.94.2` using an in-memory index and fake embedder/provider. A host must inject the retrieval service before running the example. `MemoryIndex` is only for tests and local demonstrations; production persistence should use a host-selected adapter.
+[`retrieval_rag.nflow`](retrieval_rag.nflow) contains strict, snake_case `@schema` contracts and reusable pipelines for indexing, deletion, search, and answering. Its root pipeline runs `answer`; the integration test executes each pipeline through Flow `v0.127.1` using an in-memory index and fake embedder/provider. A host must inject the retrieval service before running the example. `MemoryIndex` is only for tests and local demonstrations; production persistence should use a host-selected adapter.
 
 ## Conversation memory and host-approved skills
 
