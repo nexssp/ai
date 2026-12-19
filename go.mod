@@ -5,9 +5,9 @@ go 1.27.5
 require (
 	github.com/alicebob/miniredis/v2 v2.40.0
 	github.com/nexssp/cost v0.9.4
-	github.com/nexssp/flow v0.127.2
+	github.com/nexssp/flow v0.128.0
 	github.com/nexssp/kernel v1.1.1
-	github.com/nexssp/transport v0.26.0
+	github.com/nexssp/transport v0.27.0
 	github.com/redis/go-redis/v9 v9.24.1
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -15,7 +15,7 @@ require (
 require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/expr-lang/expr v1.18.2 // indirect
-	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
+	github.com/gabriel-vasile/mimetype v1.4.17 // indirect
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
