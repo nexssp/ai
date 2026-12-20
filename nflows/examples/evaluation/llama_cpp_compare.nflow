@@ -1,0 +1,64 @@
+@description "Run baseline and candidate GGUF models through llama.cpp and score both outputs with deterministic checks"
+@nflow_version ">=0.127.2"
+@require ../../../ as ai
+@include ai:nflows/lib/llama_cpp.nflow AS llama_cpp
+
+@schema LlamaCppEvaluationCompareRequest {
+  llama_cli_path! string `validate:"min=1"`
+  baseline_model_path! string `validate:"min=1"`
+  candidate_model_path! string `validate:"min=1"`
+  prompt! string `validate:"min=1"`
+  expected_contains! string `validate:"min=1"`
+  n_predict int `validate:"gte=1,lte=1024"`
+  temperature float64 `validate:"gte=0,lte=2"`
+}
+
+@pipeline compare_llama_models(request: !LlamaCppEvaluationCompareRequest)
+  {
+    llama_cli_path: request.llama_cli_path,
+    model_path: request.baseline_model_path,
+    prompt: request.prompt,
+    n_predict: request.n_predict,
+    temperature: request.temperature
+  } -> llama_cpp.pipeline.evaluate as baseline
+  -> {
+    llama_cli_path: request.llama_cli_path,
+    model_path: request.candidate_model_path,
+    prompt: request.prompt,
+    n_predict: request.n_predict,
+    temperature: request.temperature
+  } -> llama_cpp.pipeline.evaluate as candidate
+  -> {
+    tests: [{
+      id: "single-prompt",
+      prompt: request.prompt,
+      checks: [
+        {type: "contains", value: request.expected_contains},
+        {type: "exit_code", value: "0"}
+      ]
+    }],
+    results: [{
+      id: "single-prompt",
+      output: baseline.Stdout,
+      exit_code: baseline.ExitCode
+    }]
+  } -> ai.eval.evaluate as baseline_report
+  -> {
+    tests: [{
+      id: "single-prompt",
+      prompt: request.prompt,
+      checks: [
+        {type: "contains", value: request.expected_contains},
+        {type: "exit_code", value: "0"}
+      ]
+    }],
+    results: [{
+      id: "single-prompt",
+      output: candidate.Stdout,
+      exit_code: candidate.ExitCode
+    }]
+  } -> ai.eval.evaluate as candidate_report
+  -> {baseline: baseline_report, candidate: candidate_report} -> ai.eval.compare
+@end
+
+pipeline.compare_llama_models

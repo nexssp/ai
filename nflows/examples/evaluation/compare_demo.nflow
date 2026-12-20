@@ -1,0 +1,57 @@
+@description "Compare baseline and candidate outputs with deterministic checks; uses synthetic outputs"
+@nflow_version ">=0.127.2"
+@require ../../../ as ai
+
+@pipeline compare_demo
+  {
+    tests: [
+      {
+        id: "capital-france",
+        prompt: "What is the capital of France?",
+        checks: [
+          {type: "contains", value: "Paris"},
+          {type: "exit_code", value: "0"}
+        ]
+      },
+      {
+        id: "json-object",
+        prompt: "Return a JSON object with ok=true.",
+        checks: [
+          {type: "json_valid"},
+          {type: "contains", value: "ok"}
+        ]
+      }
+    ],
+    results: [
+      {id: "capital-france", output: "Lyon", exit_code: 0},
+      {id: "json-object", output: "not json", exit_code: 0}
+    ]
+  } -> ai.eval.evaluate as baseline
+  -> {
+    tests: [
+      {
+        id: "capital-france",
+        prompt: "What is the capital of France?",
+        checks: [
+          {type: "contains", value: "Paris"},
+          {type: "exit_code", value: "0"}
+        ]
+      },
+      {
+        id: "json-object",
+        prompt: "Return a JSON object with ok=true.",
+        checks: [
+          {type: "json_valid"},
+          {type: "contains", value: "ok"}
+        ]
+      }
+    ],
+    results: [
+      {id: "capital-france", output: "Paris", exit_code: 0},
+      {id: "json-object", output: "{\"ok\":true}", exit_code: 0}
+    ]
+  } -> ai.eval.evaluate as candidate
+  -> {baseline: baseline, candidate: candidate} -> ai.eval.compare
+@end
+
+pipeline.compare_demo
