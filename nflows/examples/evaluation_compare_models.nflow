@@ -1,0 +1,64 @@
+@description "Run the same deterministic test suite against two configured models and compare their results"
+@nflow_version ">=0.127.2"
+@require ../../ as ai
+
+@schema EvaluationCheck {
+  type! string `validate:"oneof=contains not_contains exact regex json_valid exit_code"`
+  value string
+  pattern string
+}
+
+@schema EvaluationTestCase {
+  id! string `validate:"min=1"`
+  prompt! string `validate:"min=1"`
+  checks! []EvaluationCheck `validate:"min=1,dive"`
+}
+
+@schema EvaluationModelComparisonRequest {
+  tests! []EvaluationTestCase `validate:"min=1,dive"`
+  baseline_provider string
+  baseline_model string
+  baseline_base_url string
+  candidate_provider string
+  candidate_model string
+  candidate_base_url string
+  system string
+  max_tokens int `validate:"gte=0"`
+  temperature float64 `validate:"gte=0,lte=2"`
+}
+
+@pipeline compare_models(request: !EvaluationModelComparisonRequest)
+  {
+    tests: request.tests,
+    provider: request.baseline_provider,
+    model: request.baseline_model,
+    base_url: request.baseline_base_url,
+    system: request.system,
+    max_tokens: request.max_tokens,
+    temperature: request.temperature
+  }
+    -> ai.eval.run as baseline
+  -> {
+    tests: request.tests,
+    provider: request.candidate_provider,
+    model: request.candidate_model,
+    base_url: request.candidate_base_url,
+    system: request.system,
+    max_tokens: request.max_tokens,
+    temperature: request.temperature
+  }
+    -> ai.eval.run as candidate
+  -> {
+    baseline: baseline.Report,
+    candidate: candidate.Report
+  }
+    -> ai.eval.compare as comparison
+  -> {
+    baseline: baseline,
+    candidate: candidate,
+    comparison: comparison,
+    interpretation: "Pass rate and deterministic checks only; review raw outputs and failures before drawing quality conclusions."
+  }
+@end
+
+pipeline.compare_models

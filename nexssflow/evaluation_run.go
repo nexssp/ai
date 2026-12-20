@@ -1,0 +1,116 @@
+package nexssflow
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/nexssp/kernel/action"
+	"github.com/nexssp/kernel/xerr"
+
+	"github.com/nexssp/ai/engine/llm"
+	"github.com/nexssp/ai/evaluation"
+)
+
+// evaluationRunRequest asks one configured provider/model to answer every
+// prompt in a fixed evaluation suite. Scoring remains in package evaluation.
+type evaluationRunRequest struct {
+	Tests           []evaluation.TestCase `json:"tests"`
+	Provider        string                `json:"provider,omitempty"`
+	Model           string                `json:"model,omitempty"`
+	BaseURL         string                `json:"base_url,omitempty"`
+	System          string                `json:"system,omitempty"`
+	MaxTokens       int                   `json:"max_tokens,omitempty"`
+	Temperature     float64               `json:"temperature,omitempty"`
+	ReasoningEffort llm.ReasoningEffort   `json:"reasoning_effort,omitempty"`
+}
+
+// EvaluationRunResult preserves the raw outputs alongside the deterministic
+// report so callers can inspect failures rather than relying on pass rate alone.
+type EvaluationRunResult struct {
+	Provider         string                  `json:"provider"`
+	Model            string                  `json:"model,omitempty"`
+	Results          []evaluation.CaseResult `json:"results"`
+	Report           evaluation.Report       `json:"report"`
+	PromptTokens     int                     `json:"prompt_tokens"`
+	CompletionTokens int                     `json:"completion_tokens"`
+	TotalTokens      int                     `json:"total_tokens"`
+}
+
+const maxEvaluationRunCases = 100
+
+func newEvaluationRunAction(global GlobalOptions, build providerBuilder) action.AnyAction {
+	return action.New[evaluationRunRequest, EvaluationRunResult]("ai.eval.run", func(ctx context.Context, request evaluationRunRequest) (EvaluationRunResult, error) {
+		if len(request.Tests) == 0 {
+			return EvaluationRunResult{}, xerr.Validation("ai.eval.run: test suite is empty")
+		}
+		if len(request.Tests) > maxEvaluationRunCases {
+			return EvaluationRunResult{}, xerr.Validation(fmt.Sprintf("ai.eval.run: test suite exceeds the %d-case limit", maxEvaluationRunCases))
+		}
+		if request.MaxTokens < 0 {
+			return EvaluationRunResult{}, xerr.Validation("ai.eval.run: max_tokens cannot be negative")
+		}
+
+		// Validate IDs and checks before making any billable provider calls.
+		placeholders := make([]evaluation.CaseResult, len(request.Tests))
+		for i, test := range request.Tests {
+			if strings.TrimSpace(test.Prompt) == "" {
+				return EvaluationRunResult{}, xerr.Validation(fmt.Sprintf("ai.eval.run: test %q has an empty prompt", test.ID))
+			}
+			placeholders[i] = evaluation.CaseResult{ID: test.ID}
+		}
+		if _, err := evaluation.Evaluate(request.Tests, placeholders); err != nil {
+			return EvaluationRunResult{}, xerr.Validation("ai.eval.run: invalid test suite", err)
+		}
+		if build == nil {
+			return EvaluationRunResult{}, xerr.Internal("ai.eval.run: provider builder is unavailable")
+		}
+
+		provider, err := build(global, LLMDecl{
+			Provider: request.Provider,
+			Model:    request.Model,
+			BaseURL:  request.BaseURL,
+		})
+		if err != nil {
+			return EvaluationRunResult{}, errorContext("ai.eval.run: configure provider", completionError(err))
+		}
+		if err := requireProvider(provider); err != nil {
+			return EvaluationRunResult{}, errorContext("ai.eval.run: configure provider", err)
+		}
+
+		out := EvaluationRunResult{
+			Provider: provider.Name(),
+			Model:    firstNonEmpty(request.Model, global.DefaultModel),
+			Results:  make([]evaluation.CaseResult, 0, len(request.Tests)),
+		}
+		for _, test := range request.Tests {
+			messages := make([]llm.Message, 0, 2)
+			if strings.TrimSpace(request.System) != "" {
+				messages = append(messages, llm.Message{Role: llm.RoleSystem, Content: request.System})
+			}
+			messages = append(messages, llm.Message{Role: llm.RoleUser, Content: test.Prompt})
+			response, err := provider.Complete(ctx, llm.Request{
+				Model:           request.Model,
+				Messages:        messages,
+				MaxTokens:       request.MaxTokens,
+				Temperature:     request.Temperature,
+				ReasoningEffort: request.ReasoningEffort,
+			})
+			if err != nil {
+				return EvaluationRunResult{}, errorContext(fmt.Sprintf("ai.eval.run: test %q failed", test.ID), completionError(err))
+			}
+			out.Results = append(out.Results, evaluation.CaseResult{ID: test.ID, Output: response.Content, ExitCode: 0})
+			out.PromptTokens += response.PromptTokens
+			out.CompletionTokens += response.CompTokens
+			if response.Model != "" {
+				out.Model = response.Model
+			}
+		}
+		out.TotalTokens = out.PromptTokens + out.CompletionTokens
+		out.Report, err = evaluation.Evaluate(request.Tests, out.Results)
+		if err != nil {
+			return EvaluationRunResult{}, xerr.From(fmt.Errorf("ai.eval.run: score generated outputs: %w", err))
+		}
+		return out, nil
+	}).Description("Run a fixed prompt suite against one configured model, preserve raw outputs and usage, then apply deterministic evaluation checks").Tag("ai", "evaluation", "run").Build()
+}

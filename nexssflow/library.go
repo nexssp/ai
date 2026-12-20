@@ -202,6 +202,7 @@ func bundleWithBuilderAndServices(global GlobalOptions, builder providerBuilder,
 	}
 	actions = append(actions, newWeightActions()...)
 	actions = append(actions, newEvaluationActions()...)
+	actions = append(actions, newEvaluationRunAction(global, builder))
 	actions = append(actions, newRetrievalActions(global, builder, services.Retrieval)...)
 	actions = append(actions, newMemorySkillActions(services.Memory, services.Skills)...)
 	return compiler.Bundle{
