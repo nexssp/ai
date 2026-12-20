@@ -97,6 +97,7 @@ func TestBundleRegistersAndRunsTypedPromptActionThroughFlow(t *testing.T) {
 	for _, name := range []string{
 		"ai.prompt", "ai.image.generate", "ai.team", "ai.decide", "ai.cost.estimate", "ai.nflow.view",
 		"ai.weights.adapters", "ai.weights.inspect", "ai.weights.patch",
+		"ai.eval.evaluate", "ai.eval.compare", "ai.eval.run",
 		"ai.retrieval.index", "ai.retrieval.delete", "ai.retrieval.search", "ai.rag.answer",
 		"ai.memory.reply", "ai.skills.list", "ai.skills.get", "ai.skills.draft",
 		"external.exec",

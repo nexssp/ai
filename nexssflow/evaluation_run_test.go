@@ -30,6 +30,7 @@ func (p *evaluationRunFakeProvider) Complete(_ context.Context, request llm.Requ
 	}
 	return p.responses[index], nil
 }
+
 func (p *evaluationRunFakeProvider) Stream(context.Context, llm.Request) (iter.Seq2[string, error], error) {
 	return nil, errors.New("stream is not used by evaluation")
 }
