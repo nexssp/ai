@@ -201,6 +201,7 @@ func bundleWithBuilderAndServices(global GlobalOptions, builder providerBuilder,
 		newNFlowViewAction(),
 	}
 	actions = append(actions, newWeightActions()...)
+	actions = append(actions, newEvaluationActions()...)
 	actions = append(actions, newRetrievalActions(global, builder, services.Retrieval)...)
 	actions = append(actions, newMemorySkillActions(services.Memory, services.Skills)...)
 	return compiler.Bundle{
