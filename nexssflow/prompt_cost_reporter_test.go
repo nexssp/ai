@@ -8,7 +8,17 @@ import (
 	"github.com/nexssp/ai/engine/llm"
 )
 
-var _ cost.Reporter = PromptResult{}
+// costKnownReporter mirrors cost.KnownReporter (added after the cost version
+// pinned by go.mod); the method set is what cost checks at settlement.
+type costKnownReporter interface {
+	cost.Reporter
+	CostKnown() bool
+}
+
+var (
+	_ cost.Reporter     = PromptResult{}
+	_ costKnownReporter = PromptResult{}
+)
 
 func TestPromptResultReporterSettlesActualUsageCost(t *testing.T) {
 	previous := llm.GlobalCatalog
@@ -47,11 +57,17 @@ func TestPromptResultReporterSettlesActualUsageCost(t *testing.T) {
 	if got := reporter.CostMicros(); got != 7000 {
 		t.Fatalf("CostMicros() = %d, want 7000", got)
 	}
+	if !result.CostKnown() {
+		t.Fatal("CostKnown() = false for a priced model, want true")
+	}
 }
 
 func TestPromptResultReporterReturnsZeroForUnknownCost(t *testing.T) {
 	result := PromptResult{Usage: llm.Usage{Model: "", CostKnown: false, CostMicro: 123}}
 	if got := result.CostMicros(); got != 0 {
 		t.Fatalf("unknown-price CostMicros() = %d, want 0", got)
+	}
+	if result.CostKnown() {
+		t.Fatal("CostKnown() = true for an unpriced model, want false")
 	}
 }

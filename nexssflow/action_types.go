@@ -67,10 +67,18 @@ type PromptResult struct {
 // CostMicros reports the actual cost computed from the prompt usage. It makes
 // PromptResult implement cost.Reporter so a cost-aware wrapper (for example the
 // nexssp/cost :cost_estimate modifier) can settle actual token cost instead of
-// its preflight estimate. Unknown pricing reports zero, matching
-// llm.Usage.CostMicros.
+// its preflight estimate. When CostKnown reports false the reported zero is
+// not a resolved price; cost.KnownReporter-aware wrappers keep the reservation
+// estimate instead of settling to zero.
 func (r PromptResult) CostMicros() int64 {
 	return int64(r.Usage.CostMicros())
+}
+
+// CostKnown reports whether Usage resolved a configured price. It makes
+// PromptResult satisfy cost.KnownReporter: a false value tells a cost-aware
+// wrapper to commit the reservation estimate rather than a zero actual cost.
+func (r PromptResult) CostKnown() bool {
+	return r.Usage.CostKnown
 }
 
 // CandidateAttemptPlan is operator-supplied configuration for one candidate
