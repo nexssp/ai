@@ -8,16 +8,9 @@ import (
 	"github.com/nexssp/ai/engine/llm"
 )
 
-// costKnownReporter mirrors cost.KnownReporter (added after the cost version
-// pinned by go.mod); the method set is what cost checks at settlement.
-type costKnownReporter interface {
-	cost.Reporter
-	CostKnown() bool
-}
-
 var (
-	_ cost.Reporter     = PromptResult{}
-	_ costKnownReporter = PromptResult{}
+	_ cost.Reporter      = PromptResult{}
+	_ cost.KnownReporter = PromptResult{}
 )
 
 func TestPromptResultReporterSettlesActualUsageCost(t *testing.T) {
