@@ -37,13 +37,32 @@ type Config struct {
 	CaseWeights map[string]float64 `json:"case_weights,omitempty"`
 }
 
-// TargetResult contains raw evaluation output and weighted aggregate score.
+// Usage reports provider identity and token accounting for one target run.
+type Usage struct {
+	Provider         string `json:"provider,omitempty"`
+	Model            string `json:"model,omitempty"`
+	PromptTokens     int    `json:"prompt_tokens,omitempty"`
+	CompletionTokens int    `json:"completion_tokens,omitempty"`
+}
+
+// UsageRunner is an optional extension for runners that can report model usage.
+type UsageRunner interface {
+	RunWithUsage(ctx context.Context, target string, tests []evaluation.TestCase) ([]evaluation.CaseResult, Usage, error)
+}
+
+// TargetResult contains raw evaluation output, weighted aggregate score, and
+// usage reported by the runner.
 type TargetResult struct {
-	Target        string                  `json:"target"`
-	Results       []evaluation.CaseResult `json:"results"`
-	Report        evaluation.Report       `json:"report"`
-	WeightedScore float64                 `json:"weighted_score"`
-	WeightTotal   float64                 `json:"weight_total"`
+	Target           string                  `json:"target"`
+	Provider         string                  `json:"provider,omitempty"`
+	Model            string                  `json:"model,omitempty"`
+	Results          []evaluation.CaseResult `json:"results"`
+	Report           evaluation.Report       `json:"report"`
+	WeightedScore    float64                 `json:"weighted_score"`
+	WeightTotal      float64                 `json:"weight_total"`
+	PromptTokens     int                     `json:"prompt_tokens,omitempty"`
+	CompletionTokens int                     `json:"completion_tokens,omitempty"`
+	TotalTokens      int                     `json:"total_tokens,omitempty"`
 }
 
 // Report is a complete multi-target benchmark result.
@@ -92,9 +111,19 @@ func Run(ctx context.Context, runner Runner, tests []evaluation.TestCase, cfg Co
 			return Report{}, err
 		}
 
-		results, err := runner.Run(ctx, name, tests)
+		var results []evaluation.CaseResult
+		var usage Usage
+		var err error
+		if usageRunner, ok := runner.(UsageRunner); ok {
+			results, usage, err = usageRunner.RunWithUsage(ctx, name, tests)
+		} else {
+			results, err = runner.Run(ctx, name, tests)
+		}
 		if err != nil {
 			return Report{}, fmt.Errorf("benchmark: target %q: %w", name, err)
+		}
+		if usage.PromptTokens < 0 || usage.CompletionTokens < 0 {
+			return Report{}, fmt.Errorf("benchmark: target %q returned negative token usage", name)
 		}
 		report, err := evaluation.Evaluate(tests, results)
 		if err != nil {
@@ -105,8 +134,11 @@ func Run(ctx context.Context, runner Runner, tests []evaluation.TestCase, cfg Co
 			return Report{}, err
 		}
 		out.Targets = append(out.Targets, TargetResult{
-			Target: name, Results: results, Report: report,
+			Target: name, Provider: usage.Provider, Model: usage.Model,
+			Results: results, Report: report,
 			WeightedScore: score, WeightTotal: total,
+			PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens,
+			TotalTokens: usage.PromptTokens + usage.CompletionTokens,
 		})
 	}
 	return out, nil
@@ -185,9 +217,9 @@ func validateConfig(tests []evaluation.TestCase, cfg Config) error {
 }
 
 func findTarget(report Report, name string) (TargetResult, bool) {
-	for _, target := range report.Targets {
-		if target.Target == name {
-			return target, true
+	for i := range report.Targets {
+		if report.Targets[i].Target == name {
+			return report.Targets[i], true
 		}
 	}
 	return TargetResult{}, false

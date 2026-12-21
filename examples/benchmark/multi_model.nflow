@@ -1,0 +1,28 @@
+@require github.com/nexssp/ai main as ai {
+  provider: "openai",
+  api_key_env: "OPENAI_API_KEY",
+  timeout: "60s"
+}
+
+{
+  tests: [
+    {
+      id: "greeting",
+      prompt: "Say hello in one sentence.",
+      checks: [{ type: "contains", value: "hello" }]
+    },
+    {
+      id: "json-output",
+      prompt: "Return JSON with an answer field.",
+      checks: [{ type: "json_valid" }]
+    }
+  ],
+  targets: [
+    { name: "baseline", provider: "openai", model: "gpt-4.1-mini" },
+    { name: "candidate", provider: "openai", model: "gpt-4.1" }
+  ],
+  case_weights: { greeting: 1, "json-output": 3 },
+  baseline: "baseline",
+  candidate: "candidate",
+  allowed_drop: 2
+} -> ai.eval.benchmark
