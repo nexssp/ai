@@ -5,9 +5,9 @@ go 1.27.5
 require (
 	github.com/alicebob/miniredis/v2 v2.40.0
 	github.com/nexssp/cost v0.10.0
-	github.com/nexssp/flow v0.128.1
+	github.com/nexssp/flow v0.128.10
 	github.com/nexssp/kernel v1.1.1
-	github.com/nexssp/transport v0.27.0
+	github.com/nexssp/transport v0.28.1
 	github.com/redis/go-redis/v9 v9.24.1
 	gopkg.in/yaml.v3 v3.0.1
 )
