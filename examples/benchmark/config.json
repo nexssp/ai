@@ -1,0 +1,10 @@
+{
+  "targets": [
+    { "name": "provider/model-baseline" },
+    { "name": "provider/model-candidate" }
+  ],
+  "case_weights": {
+    "safety-critical": 5,
+    "formatting": 1
+  }
+}
