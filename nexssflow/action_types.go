@@ -64,6 +64,15 @@ type PromptResult struct {
 	Usage              llm.Usage             `json:"usage"`
 }
 
+// CostMicros reports the actual cost computed from the prompt usage. It makes
+// PromptResult implement cost.Reporter so a cost-aware wrapper (for example the
+// nexssp/cost :cost_estimate modifier) can settle actual token cost instead of
+// its preflight estimate. Unknown pricing reports zero, matching
+// llm.Usage.CostMicros.
+func (r PromptResult) CostMicros() int64 {
+	return int64(r.Usage.CostMicros())
+}
+
 // CandidateAttemptPlan is operator-supplied configuration for one candidate
 // provider attempt. No provider, model, price, card, currency, or ID is inferred.
 type CandidateAttemptPlan struct {
