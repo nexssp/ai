@@ -13,8 +13,10 @@ func sampleRunRecord(id string, at time.Time) RunRecord {
 		ID: id, CreatedAt: at, Provider: "test", Model: "model-a",
 		PromptTokens: 2, CompletionTokens: 3, TotalTokens: 5,
 		Results: []CaseResult{{ID: "case-a", Output: "ok"}},
-		Report: Report{TotalCases: 1, PassedCases: 1, PassRate: 100,
-			Cases: []CaseScore{{ID: "case-a", Passed: true, PassedChecks: 1, TotalChecks: 1}}},
+		Report: Report{
+			TotalCases: 1, PassedCases: 1, PassRate: 100,
+			Cases: []CaseScore{{ID: "case-a", Passed: true, PassedChecks: 1, TotalChecks: 1}},
+		},
 	}
 }
 

@@ -22,6 +22,8 @@ tasks:
   test:race:         { desc: "{{.GOTEST}} -race -short [./...]",   cmds: ['{{.GOTEST}} -race -short {{.CLI_ARGS | default "./..."}}'] }
   test:race:nocache: { desc: "{{.GOTEST}} -race -count=1 [./...]", cmds: ['{{.GOTEST}} -race -count=1 {{.CLI_ARGS | default "./..."}}'] }
   test:cover:        { desc: "{{.GOTEST}} -coverprofile=coverage.out [./...]",  cmds: ['{{.GOTEST}} -coverprofile=coverage.out -short {{.CLI_ARGS | default "./..."}}', go tool cover -func=coverage.out] }
+  test:core:         { desc: "{{.GOTEST}} -race -count=1 ./evaluation ./memory ./skills ./retrieval ./weights/...", cmds: ['{{.GOTEST}} -race -count=1 ./evaluation ./memory ./skills ./retrieval ./weights/...'] }
+  test:runtime:      { desc: "{{.GOTEST}} -race -count=1 ./engine/... ./nexssflow ./extensions/... ./gateway ./cmd/... ./", cmds: ['{{.GOTEST}} -race -count=1 ./engine/... ./nexssflow ./extensions/... ./gateway ./cmd/... ./'] }
   bench:             { desc: "{{.GOTEST}} -run='^$' -bench=. -benchmem [./...]",cmds: ["{{.GOTEST}} -run='^$' -bench=. -benchmem {{.CLI_ARGS | default \"./...\"}}"] }
 
   fmt:       { desc: "golangci-lint fmt", cmds: [golangci-lint fmt] }
@@ -35,8 +37,8 @@ tasks:
   pre-commit: { desc: "[lint, test]", deps: [lint, test] }
   pre-push:   { desc: "[lint, test:race]", deps: [lint, test:race] }
   ci:
-    desc: "[lint, test:race:nocache] (parallel + failfast)"
-    deps: [lint, test:race:nocache]
+    desc: "[lint, test:core, test:runtime] (parallel + failfast)"
+    deps: [lint, test:core, test:runtime]
     output: prefixed
 
   tools:     { desc: "go install -> gotest.tools/gotestsum@latest golang.org/x/vuln/cmd/govulncheck@latest",  cmds: ["go install gotest.tools/gotestsum@latest", "go install golang.org/x/vuln/cmd/govulncheck@latest"] }

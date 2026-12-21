@@ -62,8 +62,10 @@ func validHistoryTestRecord(id string, passed bool, created time.Time) evaluatio
 		ID: id, CreatedAt: created, Provider: "fake", Model: "fake-model",
 		PromptTokens: 1, CompletionTokens: 1, TotalTokens: 2,
 		Results: []evaluation.CaseResult{{ID: "case-1", Output: output}},
-		Report: evaluation.Report{TotalCases: 1, PassedCases: 0, PassRate: 0,
-			Cases: []evaluation.CaseScore{{ID: "case-1", Passed: false, PassedChecks: 0, TotalChecks: 1}}},
+		Report: evaluation.Report{
+			TotalCases: 1, PassedCases: 0, PassRate: 0,
+			Cases: []evaluation.CaseScore{{ID: "case-1", Passed: false, PassedChecks: 0, TotalChecks: 1}},
+		},
 	}
 }
 
