@@ -14,6 +14,7 @@ import (
 
 	siaimodules "github.com/nexssp/ai"
 	"github.com/nexssp/ai/engine/llm"
+	"github.com/nexssp/ai/evaluation"
 	"github.com/nexssp/ai/memory"
 	"github.com/nexssp/ai/retrieval"
 	"github.com/nexssp/ai/skills"
@@ -58,10 +59,11 @@ type GlobalOptions struct {
 // ImageBuilder selects image-generation providers. Skills are read from a
 // host-approved directory; generated drafts remain inert.
 type HostServices struct {
-	Retrieval    *retrieval.Service
-	Memory       *memory.Service
-	Skills       *skills.Catalog
-	ImageBuilder ImageProviderBuilder
+	Retrieval       *retrieval.Service
+	EvaluationStore evaluation.Store
+	Memory          *memory.Service
+	Skills          *skills.Catalog
+	ImageBuilder    ImageProviderBuilder
 }
 
 // LLMDecl contains the per-call values accepted by ai.prompt.
@@ -202,7 +204,8 @@ func bundleWithBuilderAndServices(global GlobalOptions, builder providerBuilder,
 	}
 	actions = append(actions, newWeightActions()...)
 	actions = append(actions, newEvaluationActions()...)
-	actions = append(actions, newEvaluationRunAction(global, builder))
+	actions = append(actions, newEvaluationRunActionWithStore(global, builder, services.EvaluationStore))
+	actions = append(actions, newEvaluationHistoryActions(services.EvaluationStore)...)
 	actions = append(actions, newRetrievalActions(global, builder, services.Retrieval)...)
 	actions = append(actions, newMemorySkillActions(services.Memory, services.Skills)...)
 	return compiler.Bundle{

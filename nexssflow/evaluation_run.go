@@ -2,8 +2,11 @@ package nexssflow
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/nexssp/kernel/action"
 	"github.com/nexssp/kernel/xerr"
@@ -23,10 +26,13 @@ type evaluationRunRequest struct {
 	MaxTokens       int                   `json:"max_tokens,omitempty"`
 	Temperature     float64               `json:"temperature,omitempty"`
 	ReasoningEffort llm.ReasoningEffort   `json:"reasoning_effort,omitempty"`
+	Suite           string                `json:"suite,omitempty"`
+	SaveHistory     bool                  `json:"save_history,omitempty"`
+	RunID           string                `json:"run_id,omitempty"`
 }
 
-// EvaluationRunResult preserves the raw outputs alongside the deterministic
-// report so callers can inspect failures rather than relying on pass rate alone.
+// EvaluationRunResult preserves raw outputs alongside the deterministic
+// report. RunID and Saved are populated when save_history is requested.
 type EvaluationRunResult struct {
 	Provider         string                  `json:"provider"`
 	Model            string                  `json:"model,omitempty"`
@@ -35,11 +41,21 @@ type EvaluationRunResult struct {
 	PromptTokens     int                     `json:"prompt_tokens"`
 	CompletionTokens int                     `json:"completion_tokens"`
 	TotalTokens      int                     `json:"total_tokens"`
+	RunID            string                  `json:"run_id,omitempty"`
+	Saved            bool                    `json:"saved,omitempty"`
 }
 
 const maxEvaluationRunCases = 100
 
+// newEvaluationRunAction is kept as a compatibility wrapper for callers that
+// construct the action directly without host-owned persistence.
 func newEvaluationRunAction(global GlobalOptions, build providerBuilder) action.AnyAction {
+	return newEvaluationRunActionWithStore(global, build, nil)
+}
+
+// newEvaluationRunActionWithStore optionally persists completed runs through
+// the store selected by the host. NFlow inputs never select a path or backend.
+func newEvaluationRunActionWithStore(global GlobalOptions, build providerBuilder, store evaluation.Store) action.AnyAction {
 	return action.New[evaluationRunRequest, EvaluationRunResult]("ai.eval.run", func(ctx context.Context, request evaluationRunRequest) (EvaluationRunResult, error) {
 		if len(request.Tests) == 0 {
 			return EvaluationRunResult{}, xerr.Validation("ai.eval.run: test suite is empty")
@@ -49,6 +65,9 @@ func newEvaluationRunAction(global GlobalOptions, build providerBuilder) action.
 		}
 		if request.MaxTokens < 0 {
 			return EvaluationRunResult{}, xerr.Validation("ai.eval.run: max_tokens cannot be negative")
+		}
+		if request.SaveHistory && store == nil {
+			return EvaluationRunResult{}, xerr.Validation("ai.eval.run: save_history requires a host-configured evaluation store")
 		}
 
 		// Validate IDs and checks before making any billable provider calls.
@@ -65,7 +84,6 @@ func newEvaluationRunAction(global GlobalOptions, build providerBuilder) action.
 		if build == nil {
 			return EvaluationRunResult{}, xerr.Internal("ai.eval.run: provider builder is unavailable")
 		}
-
 		provider, err := build(global, LLMDecl{
 			Provider: request.Provider,
 			Model:    request.Model,
@@ -77,7 +95,6 @@ func newEvaluationRunAction(global GlobalOptions, build providerBuilder) action.
 		if err := requireProvider(provider); err != nil {
 			return EvaluationRunResult{}, errorContext("ai.eval.run: configure provider", err)
 		}
-
 		out := EvaluationRunResult{
 			Provider: provider.Name(),
 			Model:    firstNonEmpty(request.Model, global.DefaultModel),
@@ -111,6 +128,35 @@ func newEvaluationRunAction(global GlobalOptions, build providerBuilder) action.
 		if err != nil {
 			return EvaluationRunResult{}, xerr.From(fmt.Errorf("ai.eval.run: score generated outputs: %w", err))
 		}
+
+		if request.SaveHistory {
+			runID := strings.TrimSpace(request.RunID)
+			if runID == "" {
+				runID, err = newEvaluationRunID()
+				if err != nil {
+					return EvaluationRunResult{}, xerr.Internal("ai.eval.run: generate history ID", err)
+				}
+			}
+			record := evaluation.RunRecord{
+				ID: runID, CreatedAt: time.Now().UTC(), Suite: strings.TrimSpace(request.Suite),
+				Provider: out.Provider, Model: out.Model,
+				PromptTokens: out.PromptTokens, CompletionTokens: out.CompletionTokens,
+				TotalTokens: out.TotalTokens, Results: out.Results, Report: out.Report,
+			}
+			if err := store.Save(ctx, record); err != nil {
+				return EvaluationRunResult{}, xerr.From(fmt.Errorf("ai.eval.run: save evaluation history: %w", err))
+			}
+			out.RunID = runID
+			out.Saved = true
+		}
 		return out, nil
-	}).Description("Run a fixed prompt suite against one configured model, preserve raw outputs and usage, then apply deterministic evaluation checks").Tag("ai", "evaluation", "run").Build()
+	}).Description("Run a fixed prompt suite against one configured model, preserve raw outputs and usage, apply deterministic checks, and optionally save the run to host-configured history").Tag("ai", "evaluation", "run").Build()
+}
+
+func newEvaluationRunID() (string, error) {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	return "run-" + hex.EncodeToString(raw[:]), nil
 }

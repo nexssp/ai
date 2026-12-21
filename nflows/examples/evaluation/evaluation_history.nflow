@@ -1,0 +1,35 @@
+@description "Run a deterministic model evaluation suite, save it to host-owned history, and inspect recent runs"
+@nflow_version ">=0.127.2"
+@require ../../../ as ai
+
+@pipeline evaluate_and_save
+  {
+    suite: "smoke-tests",
+    save_history: true,
+    tests: [
+      {
+        id: "capital-france",
+        prompt: "What is the capital of France? Answer with the city only.",
+        checks: [{type: "exact", value: "Paris"}]
+      },
+      {
+        id: "simple-math",
+        prompt: "What is 2 + 2? Answer with the number only.",
+        checks: [{type: "exact", value: "4"}]
+      }
+    ]
+  } -> ai.eval.run as run
+  -> {
+    id: run.RunID
+  } -> ai.eval.history.get as saved
+  -> {
+    limit: 10
+  } -> ai.eval.history.list as recent
+  -> {
+    run: run,
+    saved_run: saved,
+    recent_runs: recent
+  }
+@end
+
+pipeline.evaluate_and_save

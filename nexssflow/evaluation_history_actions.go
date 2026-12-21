@@ -59,6 +59,9 @@ func newEvaluationHistoryActions(store evaluation.Store) []action.AnyAction {
 		action.New[evaluationHistoryListRequest, []evaluation.RunRecord](
 			"ai.eval.history.list",
 			func(ctx context.Context, request evaluationHistoryListRequest) ([]evaluation.RunRecord, error) {
+				if request.Limit <= 0 || request.Limit > evaluation.MaxHistoryListLimit {
+					return nil, xerr.Validation(fmt.Sprintf("ai.eval.history.list: limit must be between 1 and %d", evaluation.MaxHistoryListLimit))
+				}
 				records, err := store.List(ctx, request.Limit)
 				if err != nil {
 					return nil, xerr.From(fmt.Errorf("ai.eval.history.list: %w", err))
