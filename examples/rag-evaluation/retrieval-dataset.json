@@ -1,0 +1,18 @@
+{
+  "k": 5,
+  "cases": [
+    {
+      "id": "password-reset",
+      "query": "How can I reset my password?",
+      "relevant": {
+        "account-security-password-reset": 3,
+        "account-security-login": 1
+      },
+      "retrieved": [
+        "account-security-login",
+        "account-security-password-reset",
+        "general-faq"
+      ]
+    }
+  ]
+}
