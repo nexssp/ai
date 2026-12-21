@@ -1,0 +1,22 @@
+{
+  "id": "basic-chat-v1",
+  "name": "Basic chat quality",
+  "description": "Small starter suite for checking response content and JSON validity.",
+  "tests": [
+    {
+      "id": "greeting",
+      "prompt": "Say hello in one sentence.",
+      "checks": [
+        { "type": "contains", "value": "hello" }
+      ]
+    },
+    {
+      "id": "json-object",
+      "prompt": "Return a JSON object with an answer field containing 42.",
+      "checks": [
+        { "type": "json_valid" },
+        { "type": "contains", "value": "\"answer\"" }
+      ]
+    }
+  ]
+}
