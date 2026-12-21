@@ -42,11 +42,17 @@ func (s *testEvaluationStore) List(_ context.Context, limit int) ([]evaluation.R
 	if limit <= 0 {
 		return nil, errors.New("limit must be positive")
 	}
-	out := make([]evaluation.RunRecord, 0, len(s.records))
-	for _, record := range s.records {
-		out = append(out, record)
+	ids := make([]string, 0, len(s.records))
+	for id := range s.records {
+		ids = append(ids, id)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	sort.Slice(ids, func(i, j int) bool {
+		return s.records[ids[i]].CreatedAt.After(s.records[ids[j]].CreatedAt)
+	})
+	out := make([]evaluation.RunRecord, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, s.records[id])
+	}
 	if len(out) > limit {
 		out = out[:limit]
 	}
@@ -93,7 +99,10 @@ func TestEvaluationHistoryActionsSaveGetListAndCompare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := gotAny.(evaluation.RunRecord)
+	got, ok := gotAny.(evaluation.RunRecord)
+	if !ok {
+		t.Fatalf("retrieved result type = %T, want evaluation.RunRecord", gotAny)
+	}
 	if got.ID != "candidate" || got.Report.PassRate != 100 {
 		t.Fatalf("unexpected retrieved record: %+v", got)
 	}
@@ -101,14 +110,21 @@ func TestEvaluationHistoryActionsSaveGetListAndCompare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if list := listAny.([]evaluation.RunRecord); len(list) != 2 {
+	list, ok := listAny.([]evaluation.RunRecord)
+	if !ok {
+		t.Fatalf("history list type = %T, want []evaluation.RunRecord", listAny)
+	}
+	if len(list) != 2 {
 		t.Fatalf("history list length = %d, want 2", len(list))
 	}
 	compareAny, err := actions[3].DoAny(ctx, evaluationHistoryCompareRequest{BaselineID: "baseline", CandidateID: "candidate"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	comparison := compareAny.(evaluation.Comparison)
+	comparison, ok := compareAny.(evaluation.Comparison)
+	if !ok {
+		t.Fatalf("comparison result type = %T, want evaluation.Comparison", compareAny)
+	}
 	if comparison.Delta != 100 || len(comparison.Improved) != 1 || comparison.Improved[0] != "case-1" {
 		t.Fatalf("unexpected saved-run comparison: %+v", comparison)
 	}
@@ -155,7 +171,10 @@ func TestEvaluationRunCanPersistHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := gotAny.(EvaluationRunResult)
+	got, ok := gotAny.(EvaluationRunResult)
+	if !ok {
+		t.Fatalf("run result type = %T, want EvaluationRunResult", gotAny)
+	}
 	if !got.Saved || got.RunID == "" || got.Report.PassRate != 100 {
 		t.Fatalf("unexpected run result: %+v", got)
 	}

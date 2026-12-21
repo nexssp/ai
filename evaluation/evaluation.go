@@ -4,6 +4,7 @@ package evaluation
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -78,12 +79,12 @@ type Comparison struct {
 // one result. Extra, missing, or duplicate IDs are errors.
 func Evaluate(tests []TestCase, results []CaseResult) (Report, error) {
 	if len(tests) == 0 {
-		return Report{}, fmt.Errorf("evaluation: test suite is empty")
+		return Report{}, errors.New("evaluation: test suite is empty")
 	}
 	resultByID := make(map[string]CaseResult, len(results))
 	for _, result := range results {
 		if strings.TrimSpace(result.ID) == "" {
-			return Report{}, fmt.Errorf("evaluation: result has empty id")
+			return Report{}, errors.New("evaluation: result has empty id")
 		}
 		if _, exists := resultByID[result.ID]; exists {
 			return Report{}, fmt.Errorf("evaluation: duplicate result id %q", result.ID)
@@ -95,7 +96,7 @@ func Evaluate(tests []TestCase, results []CaseResult) (Report, error) {
 	report := Report{TotalCases: len(tests), Cases: make([]CaseScore, 0, len(tests))}
 	for _, test := range tests {
 		if strings.TrimSpace(test.ID) == "" {
-			return Report{}, fmt.Errorf("evaluation: test has empty id")
+			return Report{}, errors.New("evaluation: test has empty id")
 		}
 		if _, exists := seen[test.ID]; exists {
 			return Report{}, fmt.Errorf("evaluation: duplicate test id %q", test.ID)
@@ -147,19 +148,19 @@ func evaluateCheck(check Check, result CaseResult) (bool, error) {
 	switch check.Type {
 	case CheckContains:
 		if check.Value == "" {
-			return false, fmt.Errorf("value must not be empty")
+			return false, errors.New("value must not be empty")
 		}
 		return strings.Contains(result.Output, check.Value), nil
 	case CheckNotContains:
 		if check.Value == "" {
-			return false, fmt.Errorf("value must not be empty")
+			return false, errors.New("value must not be empty")
 		}
 		return !strings.Contains(result.Output, check.Value), nil
 	case CheckExact:
 		return result.Output == check.Value, nil
 	case CheckRegex:
 		if check.Pattern == "" {
-			return false, fmt.Errorf("pattern must not be empty")
+			return false, errors.New("pattern must not be empty")
 		}
 		re, err := regexp.Compile(check.Pattern)
 		if err != nil {
@@ -168,14 +169,12 @@ func evaluateCheck(check Check, result CaseResult) (bool, error) {
 		return re.MatchString(result.Output), nil
 	case CheckJSONValid:
 		var value any
-		if err := json.Unmarshal([]byte(result.Output), &value); err != nil {
-			return false, nil
-		}
-		return true, nil
+		err := json.Unmarshal([]byte(result.Output), &value)
+		return err == nil, nil
 	case CheckExitCode:
 		expected, err := strconv.Atoi(check.Value)
 		if err != nil {
-			return false, fmt.Errorf("exit_code value must be an integer")
+			return false, errors.New("exit_code value must be an integer")
 		}
 		return result.ExitCode == expected, nil
 	default:
@@ -201,7 +200,7 @@ func Compare(baseline, candidate Report) (Comparison, error) {
 		cand[c.ID] = c.Passed
 	}
 	if len(base) != len(cand) {
-		return Comparison{}, fmt.Errorf("evaluation: reports contain different case sets")
+		return Comparison{}, errors.New("evaluation: reports contain different case sets")
 	}
 	for id := range base {
 		if _, ok := cand[id]; !ok {
@@ -224,13 +223,13 @@ func Compare(baseline, candidate Report) (Comparison, error) {
 
 func validateReport(r Report) error {
 	if r.TotalCases <= 0 || r.TotalCases != len(r.Cases) {
-		return fmt.Errorf("invalid total_cases")
+		return errors.New("invalid total_cases")
 	}
 	seen := make(map[string]struct{}, len(r.Cases))
 	passed := 0
 	for _, c := range r.Cases {
 		if strings.TrimSpace(c.ID) == "" {
-			return fmt.Errorf("case has empty id")
+			return errors.New("case has empty id")
 		}
 		if _, ok := seen[c.ID]; ok {
 			return fmt.Errorf("duplicate case id %q", c.ID)
@@ -248,7 +247,7 @@ func validateReport(r Report) error {
 	}
 	wantRate := float64(passed) / float64(r.TotalCases) * 100
 	if r.PassedCases != passed || r.PassRate < 0 || r.PassRate > 100 || abs(r.PassRate-wantRate) > 0.000001 {
-		return fmt.Errorf("inconsistent aggregate totals")
+		return errors.New("inconsistent aggregate totals")
 	}
 	return nil
 }

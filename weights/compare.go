@@ -64,6 +64,8 @@ type Comparison struct {
 // GGUF is intentionally not accepted in this first implementation: its
 // quantized block layouts need a format-specific raw-range accessor. The
 // comparison API must not pretend that GGUF payloads are ordinary float arrays.
+//
+//nolint:gocyclo // Existing comprehensive diff, provenance, and stability checks; split into helpers in a dedicated refactor.
 func Compare(ctx context.Context, request CompareRequest) (Comparison, error) {
 	if ctx == nil {
 		return Comparison{}, errors.New("weights: context is required")
@@ -213,6 +215,7 @@ type tensorDigest struct {
 	digest string
 }
 
+//nolint:gocyclo // Existing shard-open and range-validation flow is intentionally flat; split into helpers in a dedicated refactor.
 func hashCheckpointTensors(ctx context.Context, checkpoint *openedCheckpoint) (map[string]tensorDigest, error) {
 	// Open and parse each shard only once. The existing checkpoint opener has
 	// already validated the index-to-shard mapping and path confinement.

@@ -60,7 +60,7 @@ type FileStore struct {
 // NewFileStore creates a JSON-file history store in dir.
 func NewFileStore(dir string) (*FileStore, error) {
 	if dir == "" {
-		return nil, fmt.Errorf("evaluation: history directory is required")
+		return nil, errors.New("evaluation: history directory is required")
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("evaluation: create history directory: %w", err)
@@ -87,14 +87,14 @@ func (s *FileStore) Save(ctx context.Context, record RunRecord) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := ctx.Err(); err != nil {
-		return err
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
 	}
 	target := filepath.Join(s.dir, record.ID+".json")
-	if _, err := os.Stat(target); err == nil {
+	if _, statErr := os.Stat(target); statErr == nil {
 		return fmt.Errorf("evaluation: run %q already exists", record.ID)
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("evaluation: inspect history record: %w", err)
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return fmt.Errorf("evaluation: inspect history record: %w", statErr)
 	}
 
 	tmp, err := os.CreateTemp(s.dir, ".evaluation-*.tmp")
@@ -239,12 +239,12 @@ func validateRunRecord(record RunRecord) error {
 // part of RunRecord.
 func validateResultCases(report Report, results []CaseResult) error {
 	if len(results) != len(report.Cases) {
-		return fmt.Errorf("result count does not match report")
+		return errors.New("result count does not match report")
 	}
 	seen := make(map[string]struct{}, len(results))
 	for _, result := range results {
 		if strings.TrimSpace(result.ID) == "" {
-			return fmt.Errorf("empty result case id")
+			return errors.New("empty result case id")
 		}
 		if _, ok := seen[result.ID]; ok {
 			return fmt.Errorf("duplicate result case id %q", result.ID)
