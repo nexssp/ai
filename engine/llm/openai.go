@@ -78,10 +78,19 @@ type openAIWireMessage struct {
 }
 
 type openAIWireUsage struct {
-	PromptTokens    int `json:"prompt_tokens"`
-	CompTokens      int `json:"completion_tokens"`
-	PromptCacheHit  int `json:"prompt_cache_hit_tokens"`
-	PromptCacheMiss int `json:"prompt_cache_miss_tokens"`
+	PromptTokens       int                            `json:"prompt_tokens"`
+	CompTokens         int                            `json:"completion_tokens"`
+	PromptCacheHit     int                            `json:"prompt_cache_hit_tokens"`
+	PromptCacheMiss    int                            `json:"prompt_cache_miss_tokens"`
+	PromptTokensDetail *openAIWirePromptTokensDetails `json:"prompt_tokens_details,omitempty"`
+}
+
+// OpenAI-compatible providers disagree on how they expose prompt-cache reads.
+// DeepSeek uses prompt_cache_hit_tokens while OpenAI, OpenRouter and SubQ use
+// usage.prompt_tokens_details.cached_tokens. Both report the cached portion of
+// the full prompt_tokens count.
+type openAIWirePromptTokensDetails struct {
+	CachedTokens int `json:"cached_tokens"`
 }
 
 func NewOpenAI(cfg Config) *OpenAIProvider {
@@ -165,7 +174,7 @@ func NewOpenAI(cfg Config) *OpenAIProvider {
 			ReasoningContent:   choice.Message.ReasoningContent,
 			Model:              model,
 			PromptTokens:       raw.Usage.PromptTokens,
-			CachedPromptTokens: raw.Usage.PromptCacheHit,
+			CachedPromptTokens: openAICachedPromptTokens(raw.Usage),
 			CompTokens:         raw.Usage.CompTokens,
 			FinishReason:       choice.FinishReason,
 			ToolCalls:          choice.Message.ToolCalls,
@@ -178,6 +187,16 @@ func NewOpenAI(cfg Config) *OpenAIProvider {
 		Build()
 
 	return p
+}
+
+func openAICachedPromptTokens(usage openAIWireUsage) int {
+	if usage.PromptCacheHit > 0 {
+		return usage.PromptCacheHit
+	}
+	if usage.PromptTokensDetail != nil && usage.PromptTokensDetail.CachedTokens > 0 {
+		return usage.PromptTokensDetail.CachedTokens
+	}
+	return usage.PromptCacheHit
 }
 
 func (p *OpenAIProvider) Name() string {
