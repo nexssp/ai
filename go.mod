@@ -7,7 +7,7 @@ require (
 	github.com/nexssp/cost v0.10.0
 	github.com/nexssp/flow v0.139.4
 	github.com/nexssp/kernel v1.1.2
-	github.com/nexssp/transport v0.39.0
+	github.com/nexssp/transport v0.30.1
 	github.com/redis/go-redis/v9 v9.24.1
 	gopkg.in/yaml.v3 v3.0.1
 )
