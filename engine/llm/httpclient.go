@@ -117,7 +117,7 @@ func mapProviderTransportError(err error) error {
 		}
 		return xerr.Unavailable("llm: provider network failure", err)
 	}
-	if errors.Is(err, io.ErrUnexpectedEOF) {
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return xerr.Unavailable("llm: provider connection ended unexpectedly", err)
 	}
 	return xerr.Internal("llm: unclassified provider transport failure", err)
