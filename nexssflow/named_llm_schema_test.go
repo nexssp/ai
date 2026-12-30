@@ -73,6 +73,10 @@ pipeline.generate`
 	if !ok || output.Content != `{"summary":"reviewed"}` {
 		t.Fatalf("workflow output = %#v, want the reviewer response", result.Output)
 	}
+	parsed, ok := output.Parsed.(map[string]any)
+	if !ok || parsed["summary"] != "reviewed" {
+		t.Fatalf("workflow parsed output = %#v, want the validated reviewer object", output.Parsed)
+	}
 
 	if sceneProvider.calls != 1 || reviewProvider.calls != 1 {
 		t.Fatalf("route calls = scene:%d reviewer:%d, want one each", sceneProvider.calls, reviewProvider.calls)

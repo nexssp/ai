@@ -53,6 +53,7 @@ type PromptResult struct {
 	Context            json.RawMessage       `json:"context,omitempty"`
 	Provider           string                `json:"provider"`
 	Content            string                `json:"content"`
+	Parsed             any                   `json:"parsed,omitempty"`
 	ToolCalls          []llm.ToolCall        `json:"tool_calls,omitempty"`
 	SchemaEnforcement  llm.SchemaEnforcement `json:"schema_enforcement,omitempty"`
 	Model              string                `json:"model"`

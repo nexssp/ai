@@ -35,6 +35,8 @@ Set `output_schema_mode: "best_effort"` to opt into local-only fallback. When th
 
 The supported contract covers recursive objects and arrays, required and optional properties, string enums, nullable fields, and `additionalProperties`. An untyped `{}` schema accepts any JSON value in local validation, but is not representable in OpenAI strict mode. Unsupported JSON Schema keywords (for example `pattern`, `minimum`, and `$ref`) are rejected rather than silently discarded. `format` is preserved for provider APIs but is not interpreted by the local validator. OpenAI strict output requires a closed object root; optional properties are represented using nullable values and normalized back to omitted fields after validation. Gemini's documented `responseSchema` subset does not include `additionalProperties`, so a closed-object contract containing that keyword is not advertised as provider-enforced there.
 
+When an output schema validates an assistant response, `PromptResult.Content` remains the normalized JSON string for existing callers. The same validated value is also available as `PromptResult.Parsed` (Flow field `.Parsed`): an object, array, or scalar matching the declared schema. Non-schema responses and tool-call-only responses leave `Parsed` empty. Invalid or trailing JSON still fails before the result is returned.
+
 All returned tool calls are checked for valid JSON object arguments, matching declared function names, unique IDs, and schema compliance before they reach Flow. Historical tool arguments are parsed and checked when their tool contract is available. Tool-result contracts are validated on the host and are never sent in the function declaration.
 
 ## NFlow contracts

@@ -260,6 +260,7 @@ func finishCompletion(provider llm.Provider, req PromptRequest, response llm.Res
 		return PromptResult{}, xerr.Validation("ai.prompt: provider returned invalid tool calls: " + err.Error())
 	}
 	enforcement := llm.SchemaEnforcementNone
+	var parsed any
 	if req.OutputSchema != nil {
 		if outputSchema != nil {
 			enforcement = llm.SchemaEnforcementProvider
@@ -272,6 +273,10 @@ func finishCompletion(provider llm.Provider, req PromptRequest, response llm.Res
 				return PromptResult{}, xerr.Validation("ai.prompt: assistant output does not satisfy output_schema: " + err.Error())
 			}
 			response.Content = content
+			parsed, err = llm.DecodeJSONValue(content)
+			if err != nil {
+				return PromptResult{}, xerr.Validation("ai.prompt: decode normalized output_schema result: " + err.Error())
+			}
 		}
 	}
 	if localValidation {
@@ -295,6 +300,7 @@ func finishCompletion(provider llm.Provider, req PromptRequest, response llm.Res
 		CandidateID: req.CandidateID, AttemptID: req.AttemptID, RateCardID: req.RateCardID,
 		ExpectedCurrency: cloneCurrency(req.ExpectedCurrency), Context: req.Context,
 		Provider: provider.Name(), Content: response.Content, ToolCalls: response.ToolCalls,
+		Parsed:            parsed,
 		SchemaEnforcement: enforcement, Model: model, PromptTokens: response.PromptTokens,
 		CachedPromptTokens: response.CachedPromptTokens, CompTokens: response.CompTokens,
 		TotalTokens: response.PromptTokens + response.CompTokens, UsageAvailable: usageAvailable, Usage: usage,
