@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"slices"
 	"strconv"
@@ -26,7 +27,7 @@ var namedLLMDirective = compiler.Directive{
 	OpaqueBlock: true,
 }
 
-var namedLLMOptions = []string{"provider", "model", "api_key_env", "base_url", "timeout"}
+var namedLLMOptions = []string{"provider", "model", "api_key_env", "base_url", "timeout", "max_tokens", "temperature"}
 
 type namedLLMDeclaration struct {
 	Name      string
@@ -35,23 +36,49 @@ type namedLLMDeclaration struct {
 	APIKeyEnv string
 	BaseURL   string
 	Timeout   time.Duration
+	MaxTokens int
+	// Temperature is nil when no route default was configured.
+	Temperature *float64
 }
 
 func handleNamedLLMDirective(_ context.Context, req compiler.DirectiveReq) (compiler.DirectiveRes, error) {
 	line := strings.TrimSpace(req.Lines[req.I])
 	rest := strings.TrimSpace(strings.TrimPrefix(line, "@llm"))
-	name, _, hasOpen := strings.Cut(rest, "{")
+	header, _, hasBlock := strings.Cut(rest, "{")
 	pos := compiler.Position{File: req.File, Line: req.I + 1}
-	if !hasOpen {
-		return compiler.DirectiveRes{}, compiler.SourceError(pos, "@llm: expected `@llm NAME { provider: ..., model: ... }`")
+	header, configPath, fromConfig, err := compiler.SplitFromConfigClause(header)
+	if err != nil {
+		return compiler.DirectiveRes{}, compiler.SourceError(pos, "@llm: %v", err)
 	}
-	name = strings.TrimSpace(name)
+	if !hasBlock && !fromConfig {
+		return compiler.DirectiveRes{}, compiler.SourceError(pos, "@llm: expected `@llm NAME from_config \"path\"` or `@llm NAME { provider: ..., model: ... }`")
+	}
+	name := strings.TrimSpace(header)
 	if !validNamedLLMName(name) {
 		return compiler.DirectiveRes{}, compiler.SourceError(pos, "@llm: invalid name %q", name)
 	}
-	options, next, err := readNamedLLMOptions(req.Lines, req.I)
-	if err != nil {
-		return compiler.DirectiveRes{}, compiler.SourceError(pos, "@llm %s: %v", name, err)
+	options := map[string]string{}
+	next := req.I + 1
+	if hasBlock {
+		options, next, err = readNamedLLMOptions(req.Lines, req.I)
+		if err != nil {
+			return compiler.DirectiveRes{}, compiler.SourceError(pos, "@llm %s: %v", name, err)
+		}
+	}
+	if fromConfig {
+		section, err := compiler.DirectiveConfigSection(req.Out, configPath)
+		if err != nil {
+			return compiler.DirectiveRes{}, compiler.SourceError(pos, "@llm %s: %v", name, err)
+		}
+		merged := make(map[string]string, len(section)+len(options))
+		for key, value := range section {
+			merged[key] = value
+		}
+		// Inline options override values loaded from @config.
+		for key, value := range options {
+			merged[key] = value
+		}
+		options = merged
 	}
 	declaration, err := parseNamedLLMDeclaration(name, options)
 	if err != nil {
@@ -181,13 +208,38 @@ func parseNamedLLMDeclaration(name string, raw map[string]string) (namedLLMDecla
 			return namedLLMDeclaration{}, fmt.Errorf("timeout must be positive (got %q)", rawTimeout)
 		}
 	}
+	maxTokens := 0
+	if rawMaxTokens, exists := raw["max_tokens"]; exists {
+		text, parseErr := namedLLMString(raw, "max_tokens")
+		if parseErr != nil {
+			return namedLLMDeclaration{}, parseErr
+		}
+		maxTokens, err = strconv.Atoi(text)
+		if err != nil || maxTokens <= 0 {
+			return namedLLMDeclaration{}, fmt.Errorf("max_tokens must be a positive integer (got %q)", rawMaxTokens)
+		}
+	}
+	var temperature *float64
+	if rawTemperature, exists := raw["temperature"]; exists {
+		text, parseErr := namedLLMString(raw, "temperature")
+		if parseErr != nil {
+			return namedLLMDeclaration{}, parseErr
+		}
+		value, parseErr := strconv.ParseFloat(text, 64)
+		if parseErr != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+			return namedLLMDeclaration{}, fmt.Errorf("temperature must be a finite number (got %q)", rawTemperature)
+		}
+		temperature = &value
+	}
 	return namedLLMDeclaration{
-		Name:      name,
-		Provider:  provider,
-		Model:     model,
-		APIKeyEnv: apiKeyEnv,
-		BaseURL:   baseURL,
-		Timeout:   timeout,
+		Name:        name,
+		Provider:    provider,
+		Model:       model,
+		APIKeyEnv:   apiKeyEnv,
+		BaseURL:     baseURL,
+		Timeout:     timeout,
+		MaxTokens:   maxTokens,
+		Temperature: temperature,
 	}, nil
 }
 
@@ -270,7 +322,7 @@ func namedLLMMaterializer(global GlobalOptions, builder providerBuilder, contrac
 					return builder(options, prompt)
 				}
 			}
-			act := newNamedLLMPromptAction(declaration.Name, namedGlobal, namedBuilder, contracts)
+			act := newNamedLLMPromptAction(declaration.Name, namedGlobal, namedBuilder, contracts, declaration.MaxTokens, declaration.Temperature)
 			owner := compiler.DeclarationOwner(req.Meta, "llm", declaration.Name, "llm."+declaration.Name)
 			if err := req.Resolver.Mount(action.Library{
 				Name:    owner,

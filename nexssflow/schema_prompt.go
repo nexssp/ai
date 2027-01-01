@@ -77,12 +77,21 @@ func newSchemaPromptAction(global GlobalOptions, build providerBuilder, contract
 		build,
 		contracts,
 		true,
+		0,
+		nil,
 		"Run an LLM prompt with a visible @schema declaration as its output contract",
 		"ai", "prompt", "schema",
 	)
 }
 
-func newNamedLLMPromptAction(name string, global GlobalOptions, build providerBuilder, contracts map[string]llm.JSONSchema) action.AnyAction {
+func newNamedLLMPromptAction(
+	name string,
+	global GlobalOptions,
+	build providerBuilder,
+	contracts map[string]llm.JSONSchema,
+	defaultMaxTokens int,
+	defaultTemperature *float64,
+) action.AnyAction {
 	actionName := "llm." + name
 	return newSchemaBoundPromptAction(
 		actionName,
@@ -90,6 +99,8 @@ func newNamedLLMPromptAction(name string, global GlobalOptions, build providerBu
 		build,
 		contracts,
 		false,
+		defaultMaxTokens,
+		defaultTemperature,
 		"Run a prompt with the named LLM configuration "+name+" and optionally bind a visible @schema output contract",
 		"ai", "llm", name,
 	)
@@ -101,6 +112,8 @@ func newSchemaBoundPromptAction(
 	build providerBuilder,
 	contracts map[string]llm.JSONSchema,
 	requireSchema bool,
+	defaultMaxTokens int,
+	defaultTemperature *float64,
 	description string,
 	tags ...string,
 ) action.AnyAction {
@@ -110,6 +123,13 @@ func newSchemaBoundPromptAction(
 		}
 		if input.Schema != "" && input.OutputSchema != nil {
 			return PromptResult{}, xerr.Validation(actionName + ": use either schema or output_schema, not both")
+		}
+		if input.MaxTokens == 0 && defaultMaxTokens > 0 {
+			input.MaxTokens = defaultMaxTokens
+		}
+		if input.Temperature == nil && defaultTemperature != nil {
+			value := *defaultTemperature
+			input.Temperature = &value
 		}
 
 		request, err := input.promptRequest().toDomain()

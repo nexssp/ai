@@ -104,6 +104,33 @@ A named route action also accepts `schema: "SchemaName"`, binding a visible `@sc
 
 `api_key_env` is the environment-variable name, not the key itself; set each named variable in the host environment. The older bundle-wide settings remain the default for `ai.prompt` and `ai.prompt.schema`.
 
+### Named routes from `@config`
+
+With a Flow version that provides the generic directive-config helper, a named
+route can take its options from a flattened `@config.load` section or a host
+config passed with `nflow run --config app.yaml`:
+
+```nflow
+@config.load:path="../config.yaml" :prefix="occ"
+
+@llm generator from_config "occ.generator"
+
+@llm reviewer from_config "occ.generator" {
+  model: "review-model"
+  timeout: "90s"
+}
+```
+
+The section uses the same option names as the block: `provider`, `model`,
+`api_key_env`, `base_url`, `timeout`, `max_tokens`, and `temperature`.
+`max_tokens` and `temperature` are default sampling values applied when a call
+omits those fields; an explicit per-call value wins. Inline block values
+override the loaded section, host `--config` values override source defaults,
+and a complete section needs no block. Extra or unknown keys are rejected.
+`@config.load` must appear before the consuming `@llm`. Source-mode `nflow run`
+compiles on the next invocation and sees edits; a built standalone binary does
+not reload configuration.
+
 Treat `@llm` declarations as trusted-workflow configuration: the workflow selects an environment-variable name and may select a `base_url`, so an untrusted workflow author could direct an available secret to an attacker-controlled endpoint. This package does not enforce an allowlist of accessible secrets or destinations. Shared or untrusted execution requires host-side secret isolation and allowlisting of permitted credentials and endpoints; do not expose broad process environment secrets to those workflows.
 
 ### Local Qwen3.5 through an OpenAI-compatible provider
