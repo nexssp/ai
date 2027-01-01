@@ -98,7 +98,7 @@ func TestNamedLLMFromConfigRoutesThroughMaterializer(t *testing.T) {
 	provider := &fakeProvider{}
 	providerCalled := false
 	var builderGlobal GlobalOptions
-	bundle, err := NewBundleWithProviderBuilder(GlobalOptions{}, func(global GlobalOptions, decl LLMDecl) (llm.Provider, error) {
+	bundle, err := NewBundleWithProviderBuilder(GlobalOptions{}, func(global GlobalOptions, _ LLMDecl) (llm.Provider, error) {
 		providerCalled = true
 		builderGlobal = global
 		return provider, nil

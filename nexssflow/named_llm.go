@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"slices"
@@ -66,18 +67,14 @@ func handleNamedLLMDirective(_ context.Context, req compiler.DirectiveReq) (comp
 		}
 	}
 	if fromConfig {
-		section, err := compiler.DirectiveConfigSection(req.Out, configPath)
-		if err != nil {
-			return compiler.DirectiveRes{}, compiler.SourceError(pos, "@llm %s: %v", name, err)
+		section, sectionErr := compiler.DirectiveConfigSection(req.Out, configPath)
+		if sectionErr != nil {
+			return compiler.DirectiveRes{}, compiler.SourceError(pos, "@llm %s: %v", name, sectionErr)
 		}
 		merged := make(map[string]string, len(section)+len(options))
-		for key, value := range section {
-			merged[key] = value
-		}
+		maps.Copy(merged, section)
 		// Inline options override values loaded from @config.
-		for key, value := range options {
-			merged[key] = value
-		}
+		maps.Copy(merged, options)
 		options = merged
 	}
 	declaration, err := parseNamedLLMDeclaration(name, options)
