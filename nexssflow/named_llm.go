@@ -154,17 +154,9 @@ func readNamedLLMOptions(lines []string, start int) (options map[string]string, 
 }
 
 func parseNamedLLMDeclaration(name string, raw map[string]string) (namedLLMDeclaration, error) {
-	keys := make([]string, 0, len(raw))
-	for key := range raw {
-		keys = append(keys, key)
+	if err := validateNamedLLMOptions(raw); err != nil {
+		return namedLLMDeclaration{}, err
 	}
-	slices.Sort(keys)
-	for _, key := range keys {
-		if !slices.Contains(namedLLMOptions, key) {
-			return namedLLMDeclaration{}, fmt.Errorf("unknown option %q", key)
-		}
-	}
-
 	provider, err := namedLLMString(raw, "provider")
 	if err != nil {
 		return namedLLMDeclaration{}, err
@@ -191,42 +183,17 @@ func parseNamedLLMDeclaration(name string, raw map[string]string) (namedLLMDecla
 	if err != nil {
 		return namedLLMDeclaration{}, err
 	}
-	timeout := time.Duration(0)
-	if rawTimeout, exists := raw["timeout"]; exists {
-		timeoutText, parseErr := namedLLMString(raw, "timeout")
-		if parseErr != nil {
-			return namedLLMDeclaration{}, parseErr
-		}
-		timeout, err = time.ParseDuration(timeoutText)
-		if err != nil {
-			return namedLLMDeclaration{}, fmt.Errorf("invalid timeout %q: %w", timeoutText, err)
-		}
-		if timeout <= 0 {
-			return namedLLMDeclaration{}, fmt.Errorf("timeout must be positive (got %q)", rawTimeout)
-		}
+	timeout, err := namedLLMTimeout(raw)
+	if err != nil {
+		return namedLLMDeclaration{}, err
 	}
-	maxTokens := 0
-	if rawMaxTokens, exists := raw["max_tokens"]; exists {
-		text, parseErr := namedLLMString(raw, "max_tokens")
-		if parseErr != nil {
-			return namedLLMDeclaration{}, parseErr
-		}
-		maxTokens, err = strconv.Atoi(text)
-		if err != nil || maxTokens <= 0 {
-			return namedLLMDeclaration{}, fmt.Errorf("max_tokens must be a positive integer (got %q)", rawMaxTokens)
-		}
+	maxTokens, err := namedLLMMaxTokens(raw)
+	if err != nil {
+		return namedLLMDeclaration{}, err
 	}
-	var temperature *float64
-	if rawTemperature, exists := raw["temperature"]; exists {
-		text, parseErr := namedLLMString(raw, "temperature")
-		if parseErr != nil {
-			return namedLLMDeclaration{}, parseErr
-		}
-		value, parseErr := strconv.ParseFloat(text, 64)
-		if parseErr != nil || math.IsNaN(value) || math.IsInf(value, 0) {
-			return namedLLMDeclaration{}, fmt.Errorf("temperature must be a finite number (got %q)", rawTemperature)
-		}
-		temperature = &value
+	temperature, err := namedLLMTemperature(raw)
+	if err != nil {
+		return namedLLMDeclaration{}, err
 	}
 	return namedLLMDeclaration{
 		Name:        name,
@@ -238,6 +205,71 @@ func parseNamedLLMDeclaration(name string, raw map[string]string) (namedLLMDecla
 		MaxTokens:   maxTokens,
 		Temperature: temperature,
 	}, nil
+}
+
+func validateNamedLLMOptions(raw map[string]string) error {
+	keys := make([]string, 0, len(raw))
+	for key := range raw {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	for _, key := range keys {
+		if !slices.Contains(namedLLMOptions, key) {
+			return fmt.Errorf("unknown option %q", key)
+		}
+	}
+	return nil
+}
+
+func namedLLMTimeout(raw map[string]string) (time.Duration, error) {
+	timeout := time.Duration(0)
+	if rawTimeout, exists := raw["timeout"]; exists {
+		timeoutText, parseErr := namedLLMString(raw, "timeout")
+		if parseErr != nil {
+			return 0, parseErr
+		}
+		var err error
+		timeout, err = time.ParseDuration(timeoutText)
+		if err != nil {
+			return 0, fmt.Errorf("invalid timeout %q: %w", timeoutText, err)
+		}
+		if timeout <= 0 {
+			return 0, fmt.Errorf("timeout must be positive (got %q)", rawTimeout)
+		}
+	}
+	return timeout, nil
+}
+
+func namedLLMMaxTokens(raw map[string]string) (int, error) {
+	maxTokens := 0
+	if rawMaxTokens, exists := raw["max_tokens"]; exists {
+		text, parseErr := namedLLMString(raw, "max_tokens")
+		if parseErr != nil {
+			return 0, parseErr
+		}
+		parsed, err := strconv.Atoi(text)
+		if err != nil || parsed <= 0 {
+			return 0, fmt.Errorf("max_tokens must be a positive integer (got %q)", rawMaxTokens)
+		}
+		maxTokens = parsed
+	}
+	return maxTokens, nil
+}
+
+func namedLLMTemperature(raw map[string]string) (*float64, error) {
+	var temperature *float64
+	if rawTemperature, exists := raw["temperature"]; exists {
+		text, parseErr := namedLLMString(raw, "temperature")
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		value, parseErr := strconv.ParseFloat(text, 64)
+		if parseErr != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+			return nil, fmt.Errorf("temperature must be a finite number (got %q)", rawTemperature)
+		}
+		temperature = &value
+	}
+	return temperature, nil
 }
 
 func namedLLMString(options map[string]string, key string) (string, error) {
